@@ -5,6 +5,10 @@ no longer matches the code is caught. `architecture/diagrams.yaml` lists each lo
 it answers, its readers and the code paths it covers; when a change touches those paths, the diagram is updated in
 the same pull request or a human confirms it is still right.
 
+See a finished example: [`skills/opsta-ai-sdlc-architecture/examples/self/architecture/`](skills/opsta-ai-sdlc-architecture/examples/self/architecture/README.md),
+the skill's own architecture folder (small profile: system context, deployment, threat model, a service
+blueprint and a decision table).
+
 The skill is plain Markdown plus one Python 3 standard-library checker in
 [`skills/opsta-ai-sdlc-architecture/`](skills/opsta-ai-sdlc-architecture/SKILL.md) (Agent Skills format).
 

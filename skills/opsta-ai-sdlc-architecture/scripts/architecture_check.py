@@ -77,7 +77,7 @@ import sys
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 KEYS = ("id", "file", "required", "question", "readers", "covers", "ignore", "ignore_keys", "confirmed")
 REQUIRED_KEYS = ("id", "file", "required", "question", "readers", "covers")   # ignore, ignore_keys, confirmed optional
@@ -102,26 +102,42 @@ class ManifestError(Exception):
 
 
 class FileRefused(ValueError):
-    """A file the checker will not read: not a regular file, or larger than FILE_MAX."""
+    """A file the checker will not read: not a regular file, or larger than its cap (limit_for)."""
 
 
-FILE_MAX = 1 << 20   # every file the checker reads: larger than 1 MiB is refused
+FILE_MAX = 1 << 20       # text files (Markdown, YAML, JSON, CLAUDE.md): larger than 1 MiB is refused
+DIAGRAM_MAX = 16 << 20   # draw.io pictures (.drawio.svg, .drawio, .svg) embed images: refused above 16 MiB
+DIAGRAM_EXT = (".drawio.svg", ".drawio", ".svg")
+LEGEND_FRAMES_MAX = 64   # legend frames considered per picture; keeps label extraction linear in the cell count
 LINE_MAX = 4000      # Markdown lines are checked up to this many characters (bounds every per-line regex)
 REFUSED = {}         # path -> reason, for files check refused to read during this run
 
 
-def read_file(path, limit=FILE_MAX, head=False):
-    """Bytes of a regular file of at most limit bytes. The open never blocks (O_NONBLOCK: a FIFO or a symlink to
+def limit_for(path):
+    """The read cap of a file: DIAGRAM_MAX for draw.io pictures, FILE_MAX for everything else."""
+    return DIAGRAM_MAX if str(path).lower().endswith(DIAGRAM_EXT) else FILE_MAX
+
+
+def too_large(path, limit, size=None):
+    kind = "a diagram file" if limit == DIAGRAM_MAX else "a text file" if limit == FILE_MAX else "this file"
+    return "is larger than %d bytes (%d MiB, the cap for %s)%s" % (
+        limit, limit >> 20, kind, " (%d bytes)" % size if size is not None else "")
+
+
+def read_file(path, limit=None, head=False):
+    """Bytes of a regular file of at most limit bytes (default: limit_for(path)). The open never blocks (O_NONBLOCK: a FIFO or a symlink to
     a device is refused without reading). head=True returns the first limit bytes of a larger file instead of
     refusing it. Raises OSError (missing, unreadable) or FileRefused."""
     import stat
+    if limit is None:
+        limit = limit_for(path)
     fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
             raise FileRefused("is not a regular file")
         if not head and st.st_size > limit:
-            raise FileRefused("is larger than %d bytes (%d bytes)" % (limit, st.st_size))
+            raise FileRefused(too_large(path, limit, st.st_size))
         with os.fdopen(fd, "rb") as fh:
             fd = None
             data = fh.read(limit + 1)
@@ -130,7 +146,7 @@ def read_file(path, limit=FILE_MAX, head=False):
             os.close(fd)
     if len(data) > limit:
         if not head:
-            raise FileRefused("is larger than %d bytes" % limit)
+            raise FileRefused(too_large(path, limit))
         data = data[:limit]
     return data
 
@@ -754,10 +770,38 @@ def _inside(inner, outer):
     return x >= ox and y >= oy and x + w <= ox + ow and y + h <= oy + oh
 
 
-def _first_line(value):
+BR_TAG = re.compile(r"br\s*/?$", re.I)
+
+
+def label_lines(value):
+    """A draw.io label (HTML) as plain text lines: <br>, <div>, <p> (open or close) end a line, every other
+    tag is removed, entities are decoded. One pass with str.find, linear in the label length: a regex such as
+    <[^>]+> rescans to the end from every unclosed '<' and is quadratic."""
     import html
-    first = re.split(r"<br\s*/?>|</?div[^>]*>|</?p[^>]*>|\n", value or "", flags=re.I)
-    first = [x for x in (html.unescape(re.sub(r"<[^>]+>", "", y)).strip() for y in first) if x]
+    s, out, pos, n = value or "", [], 0, len(value or "")
+    while pos < n:
+        a = s.find("<", pos)
+        if a < 0:
+            break
+        b = s.find(">", a + 1)
+        if b < 0:
+            break                                  # an unclosed '<' is text, as before
+        if b == a + 1:
+            out.append(s[pos:b + 1])               # "<>" is text
+            pos = b + 1
+            continue
+        out.append(s[pos:a])
+        head = s[a + 1:min(b, a + 17)]
+        name = head.lower().lstrip("/")
+        if (b - a - 1 <= 16 and BR_TAG.match(head)) or name.startswith(("div", "p")):
+            out.append("\n")
+        pos = b + 1
+    out.append(s[pos:])
+    return [html.unescape(x) for x in "".join(out).split("\n")]
+
+
+def _first_line(value):
+    first = [x.strip() for x in label_lines(value) if x.strip()]
     return first[0] if first else ""
 
 
@@ -782,17 +826,21 @@ def drawio_labels(path):
             continue
         vertices.append((cid, cell, cell.get("style") or "", _first_line(value)))
     # a legend frame: the kit's marked zone, or (older or hand-drawn files) any cell titled Legend
-    legends = {cid: _geometry(cell) for cid, cell, style, first in vertices
-               if (_style_role(style) == "legend" and "kind=zone" in style)
-               or first.rstrip(":").lower() in LEGEND_TITLES}
-    labels = []
+    legends = {}
+    for cid, cell, style, first in vertices:
+        if len(legends) >= LEGEND_FRAMES_MAX:
+            break
+        if (_style_role(style) == "legend" and "kind=zone" in style) or first.rstrip(":").lower() in LEGEND_TITLES:
+            legends[cid] = _geometry(cell)
+    labels, seen = [], set()
     for cid, cell, style, first in vertices:
         if "edgeLabel" in style or style.startswith("text;") or _style_role(style) in FURNITURE_ROLES:
             continue
         if cid in legends or cell.get("parent") in legends or any(
                 _inside(_geometry(cell), g) for g in legends.values()):
             continue
-        if first and first not in labels:
+        if first and first not in seen:
+            seen.add(first)
             labels.append(first)
     return labels
 
@@ -935,7 +983,6 @@ def table_firsts(text):
 
 def drawio_texts(path):
     """Every label text (all lines, tags removed) of a draw.io picture."""
-    import html
     try:
         root = read_xml(path)
     except (ET.ParseError, OSError, FileRefused):
@@ -944,8 +991,7 @@ def drawio_texts(path):
     for el in root.iter():
         v = el.get("value") if el.tag == "mxCell" else el.get("label") if el.tag in ("object", "UserObject") else None
         if v:
-            v = re.sub(r"<br\s*/?>|</?div[^>]*>|</?p[^>]*>", "\n", v, flags=re.I)
-            out.append(html.unescape(re.sub(r"<[^>]+>", "", v)))
+            out.append("\n".join(label_lines(v)))
     return out
 
 
@@ -1146,7 +1192,7 @@ def cmd_check(root, adir):
                     warnings.append("%s: covers %s matches no file yet" % (did, short(g)))
         warnings.extend(ignore_key_warnings(root, did, e, all_files))
 
-    # files the check refused to read (not a regular file, or larger than FILE_MAX): an error for the README,
+    # files the check refused to read (not a regular file, or larger than its cap, see limit_for): an error for the README,
     # actors.md and every file diagrams.yaml lists, a warning (skipped) for any other file.
     required = {os.path.normpath(os.path.join(base, x)) for x in ("README.md", "actors.md")}
     required |= {os.path.normpath(os.path.join(base, f)) for e in ids.values() for f in entry_files(e)

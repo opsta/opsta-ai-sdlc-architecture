@@ -1,6 +1,6 @@
 {
   "name": "opsta-ai-sdlc-architecture",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Use when creating or changing architecture docs or diagrams, starting a project, or editing code under a covers path in architecture/diagrams.yaml. Which diagrams, where, kept current.",
   "author": {
     "name": "Opsta (Thailand) Co., Ltd."

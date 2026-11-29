@@ -2,6 +2,8 @@
 
 <One sentence: what the system does and for whom.>
 
+<!-- A complete example: https://github.com/opsta/opsta-ai-sdlc-architecture/tree/main/skills/opsta-ai-sdlc-architecture/examples/self/architecture (delete this line) -->
+
 ## Brief
 
 A human supplies the problem, the measure and the non-goals. AI may draft them, then asks a human to confirm.

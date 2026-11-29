@@ -1,0 +1,36 @@
+# Long-lived diagrams of opsta-ai-sdlc-architecture. The checker reads this file and nothing else.
+# Paths are from the root of the public repository (github.com/opsta/opsta-ai-sdlc-architecture).
+
+profile: small
+# profile: one skill folder shipped as one plugin; the system context also shows its parts
+language: en   # documentation language; English when omitted
+diagrams:
+- id: system-context
+  file: 01-system-context.drawio.svg
+  required: true
+  question: "Who uses the skill, what is inside it, and which outside systems does it talk to?"
+  readers: [dev, owner, security]
+  covers: ["skills/opsta-ai-sdlc-architecture/**"]
+  ignore: ["skills/opsta-ai-sdlc-architecture/examples/**"]
+
+- id: deployment
+  file: 03-deployment.drawio.svg
+  required: true
+  question: "Where is the skill published from, and where does the checker run?"
+  readers: [dev, ops]
+  covers: ["skills/opsta-ai-sdlc-architecture/adapters/**", "skills/opsta-ai-sdlc-architecture/scripts/**"]
+  ignore: ["skills/opsta-ai-sdlc-architecture/adapters/**/README.md"]
+
+- id: threat-model
+  file: [04-threat-model.drawio.svg, 04-threats.md]
+  required: true
+  question: "Where are the trust boundaries, which threats, and which mitigations? (table in 04-threats.md)"
+  readers: [security, dev, owner]
+  covers: ["skills/opsta-ai-sdlc-architecture/adapters/**", "skills/opsta-ai-sdlc-architecture/scripts/**"]
+
+- id: blueprint-change
+  file: flows/blueprint-change.md
+  required: true
+  question: "When a pull request changes covered code, how are the pictures updated and reviewed until the merge?"
+  readers: [dev, owner]
+  covers: ["skills/opsta-ai-sdlc-architecture/SKILL.md", "skills/opsta-ai-sdlc-architecture/adapters/**", "skills/opsta-ai-sdlc-architecture/scripts/**"]

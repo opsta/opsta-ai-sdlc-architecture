@@ -121,6 +121,7 @@ architecture/                     the folder name is fixed; numbers 01-04 are fi
 The folder sits at the repository root. A project that must keep it elsewhere writes one line in `CLAUDE.md` or
 `AGENTS.md`: `opsta-ai-sdlc-architecture folder: docs/architecture` (a relative path inside the project).
 Starting a new project: copy `templates/` into the folder, fill every `<...>` and draw the pictures.
+A complete example: [examples/self/architecture/](examples/self/architecture/README.md) (the skill's own folder).
 
 ## Formats
 
@@ -214,6 +215,8 @@ python3 scripts/architecture_check.py report                    # every stale di
 
 `stale` and `report` exit 0 nothing stale, 1 something stale, 2 no usable git history (shallow clone).
 With `--mode warn` stale exits 0 even when something is stale; `--mode block` keeps 1.
+The checker reads only regular files, capped per type: 1 MiB for text (Markdown, YAML, JSON) and 16 MiB for
+pictures (`.drawio.svg`, `.drawio`, `.svg`, which embed images); a larger listed file is an error.
 `check` errors are structure; its warnings name what only a human can fill (a `?` cell, an artefact without a
 row, a template `<placeholder>`) and every code-like id (1-3 capitals, an optional dash, 1-4 digits, outside code
 spans) in a diagram label or a Markdown file that has no definition row in the glossary, in `decisions/` or in a
