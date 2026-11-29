@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "opsta-ai-sdlc-architecture: diagrams owed (Kiro CLI V3)",
+      "description": "When this session changed code under a diagram's covers and not the diagram, block the stop once per diagram so the agent updates it or asks the human to confirm it.",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "python3 .kiro/skills/opsta-ai-sdlc-architecture/adapters/kiro/hooks/covers-kiro.py stop"
+      },
+      "timeout": 10
+    }
+  ]
+}

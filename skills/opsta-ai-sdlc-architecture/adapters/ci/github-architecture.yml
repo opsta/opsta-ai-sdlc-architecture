@@ -1,0 +1,183 @@
+# opsta-ai-sdlc-architecture CI for GitHub Actions. Copy to .github/workflows/architecture.yml. Each job downloads
+# the checker from the skill's GitHub release ARCH_CHECKER_VERSION and refuses it unless its sha256 is
+# ARCH_CHECKER_SHA256 (change both together). No access to GitHub releases: commit the release's
+# architecture_check.py to the project and set ARCH_CHECKER_VENDORED to its path; the sha256 is checked the same way.
+# Jobs:
+#   check   structure of architecture/ (blocking: make it a required status check)
+#   stale   PR mode: one PR comment listing diagrams whose covers changed (ignore rules applied). The repository
+#           variable ARCH_STALE_MODE decides what it does: warn (default) comments and passes, block comments and
+#           fails the job (make it a required status check to block the merge).
+#   render  PRs that change a .drawio.svg: before/after PNGs with the draw.io CLI (no network), as a workflow
+#           artifact linked in the job summary.
+#   report  weekly: every stale diagram in the job summary (never blocks)
+# The pipeline runs no AI: diagrams are updated in the developer's harness and reviewed in the PR.
+# Every untrusted value reaches run: through env, never through an expression inside the script.
+name: architecture
+on:
+  pull_request:
+  schedule:
+    - cron: "17 2 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  CHECKER: .architecture-check/architecture_check.py      # where each job puts the verified checker
+  ARCH_CHECKER_VERSION: v1.0.0
+  ARCH_CHECKER_SHA256: 11467e1d2662c0b146100b5bde68df6fc40a72bffbbdf57c148567161598eac8        # filled by the release export; the release page lists it
+  ARCH_CHECKER_VENDORED: ""                              # e.g. scripts/architecture_check.py to skip the download
+  ARCH_STALE_MODE: ${{ vars.ARCH_STALE_MODE || 'warn' }}  # warn | block, set as a repository variable
+  DRAWIO_IMAGE: docker.io/rlespinasse/drawio-desktop-headless:v1.79.0@sha256:3c02964bd4e1826d31676573800457fe294dbd5ca247f67cf5eaae81426f498b
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &get-checker
+        name: Get the checker (pinned version and sha256)
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, sys, urllib.request
+          dst, src = os.environ["CHECKER"], os.environ.get("ARCH_CHECKER_VENDORED", "")
+          url = ("https://github.com/opsta/opsta-ai-sdlc-architecture/releases/download/%s/architecture_check.py"
+                 % os.environ["ARCH_CHECKER_VERSION"])
+          data = open(src, "rb").read() if src else urllib.request.urlopen(url, timeout=60).read()
+          got = hashlib.sha256(data).hexdigest()
+          if got != os.environ["ARCH_CHECKER_SHA256"]:
+              sys.exit("architecture_check.py sha256 %s does not match ARCH_CHECKER_SHA256 (from %s)" % (got, src or url))
+          os.makedirs(os.path.dirname(dst), exist_ok=True)
+          open(dst, "wb").write(data)
+          PY
+      - name: Check architecture structure
+        run: python3 "$CHECKER" check
+
+  stale:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - *get-checker
+      - name: Find stale diagrams
+        id: stale
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set +e
+          python3 "$CHECKER" stale --base "origin/$BASE_REF" --mode "$ARCH_STALE_MODE" > "$RUNNER_TEMP/stale.md"
+          code=$?
+          set -e
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" -le 1 ] || echo "stale check could not run (exit $code)"
+          cat "$RUNNER_TEMP/stale.md"
+      - name: Post or update the PR comment (job summary on fork PRs)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          out="$RUNNER_TEMP/stale.md"
+          summary() {
+            if [ -s "$out" ]; then cat "$out" >> "$GITHUB_STEP_SUMMARY"
+            else echo "No stale architecture diagrams." >> "$GITHUB_STEP_SUMMARY"; fi
+          }
+          if [ "$HEAD_REPO" != "$REPO" ]; then
+            # a fork PR gets a read-only token: no comment, the list goes to the job summary
+            echo "PR from a fork: the stale list is in the job summary, not a PR comment."
+            summary
+            exit 0
+          fi
+          post() {
+            mark='<!-- opsta-ai-sdlc-architecture:stale -->'
+            id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+              --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$mark\"))) | .id" | head -n 1)
+            if [ -s "$out" ]; then
+              if [ -n "$id" ]; then gh api -X PATCH "repos/$REPO/issues/comments/$id" -F "body=@$out" >/dev/null
+              else gh api "repos/$REPO/issues/$PR/comments" -F "body=@$out" >/dev/null; fi
+            elif [ -n "$id" ]; then
+              printf '%s\nNo stale architecture diagrams now.\n' "$mark" > "$RUNNER_TEMP/ok.md"
+              gh api -X PATCH "repos/$REPO/issues/comments/$id" -F "body=@$RUNNER_TEMP/ok.md" >/dev/null
+            fi
+          }
+          # posting never fails the job: the next step alone applies ARCH_STALE_MODE. (Not "if ! post":
+          # errexit is off inside an if condition.)
+          set +e
+          ( set -eo pipefail; post )
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            echo "::warning::could not post the PR comment (exit $rc); the stale list is in the job summary"
+            summary
+          fi
+      - name: Apply ARCH_STALE_MODE (warn passes, block fails on stale)
+        env:
+          CODE: ${{ steps.stale.outputs.code }}
+        run: |
+          case "$ARCH_STALE_MODE" in
+            warn) exit 0 ;;
+            block) exit "$CODE" ;;
+            *) echo "ARCH_STALE_MODE must be warn or block"; exit 2 ;;
+          esac
+
+  render:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Render before/after PNGs of the diagrams this PR changes
+        id: render
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          export ARCH_BASE=$(git merge-base "origin/$BASE_REF" HEAD)
+          bash .github/architecture-render.sh collect
+          if [ -d .architecture-render/src ]; then
+            bash .github/architecture-render.sh render
+            echo "rendered=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.render.outputs.rendered == 'true'
+        id: upload
+        with:
+          name: architecture-before-after
+          path: |
+            .architecture-render/before/
+            .architecture-render/after/
+      - name: Link the renders in the job summary
+        if: steps.render.outputs.rendered == 'true'
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          printf 'Before/after PNGs of the changed diagrams: %s\n' "$ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
+
+  report:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - *get-checker
+      - name: Stale diagram report
+        run: |
+          set +e
+          python3 "$CHECKER" report > "$RUNNER_TEMP/report.md"
+          code=$?
+          set -e
+          if [ -s "$RUNNER_TEMP/report.md" ]; then cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+          else echo "No stale architecture diagrams." >> "$GITHUB_STEP_SUMMARY"; fi
+          exit "$code"

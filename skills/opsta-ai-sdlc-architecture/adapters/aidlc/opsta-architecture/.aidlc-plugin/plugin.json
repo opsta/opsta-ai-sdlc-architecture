@@ -1,0 +1,15 @@
+{
+  "name": "opsta-architecture",
+  "version": "0.1.0",
+  "description": "Long-lived architecture diagrams that stay true to the code, at the end of Inception and per Unit in Construction. Runs the opsta-ai-sdlc-architecture skill; this plugin only says where.",
+  "author": { "name": "Opsta (Thailand) Co., Ltd." },
+  "license": "Apache-2.0",
+  "dependencies": ["core"],
+  "aidlc": {
+    "marketplace": "opsta-architecture-plugins",
+    "contributes": {
+      "stages": "stages/",
+      "overlays": "contributions/"
+    }
+  }
+}

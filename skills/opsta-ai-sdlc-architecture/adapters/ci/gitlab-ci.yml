@@ -1,0 +1,132 @@
+# opsta-ai-sdlc-architecture CI for GitLab. Include or copy into .gitlab-ci.yml. Each job that runs the checker
+# downloads it from the skill's GitHub release ARCH_CHECKER_VERSION and refuses it unless its sha256 is
+# ARCH_CHECKER_SHA256 (change both together). Runners that cannot reach GitHub: commit the release's
+# architecture_check.py to the project and set ARCH_CHECKER_VENDORED to its path; the sha256 is checked the same way.
+# Jobs:
+#   architecture-check    structure of architecture/ (blocking)
+#   architecture-stale    MR mode: one MR note listing diagrams whose covers changed (ignore rules applied).
+#                         ARCH_STALE_MODE decides what it does: warn (default) notes and passes, block notes and
+#                         fails the job, which blocks the merge with "Pipelines must succeed". Posting the note
+#                         needs a masked CI/CD variable ARCH_BOT_TOKEN (project access token, scope api, role
+#                         Reporter or higher). Without it the body is in the log.
+#   architecture-render-collect / architecture-render
+#                         MRs that change a .drawio.svg: before/after PNGs with the draw.io CLI image pinned by
+#                         digest (job artifacts). Copy architecture-render.sh to ARCH_RENDER_SCRIPT.
+#   architecture-report   scheduled pipelines: every stale diagram (never blocks).
+# The pipeline runs no AI: diagrams are updated in the developer's harness and reviewed in the MR.
+variables:
+  ARCH_CHECKER: .architecture-check/architecture_check.py   # where each job puts the verified checker
+  ARCH_CHECKER_VERSION: v1.0.0
+  ARCH_CHECKER_SHA256: 11467e1d2662c0b146100b5bde68df6fc40a72bffbbdf57c148567161598eac8          # filled by the release export; the release page lists it
+  ARCH_CHECKER_VENDORED: ""                                # e.g. scripts/architecture_check.py to skip the download
+  ARCH_DIR: architecture
+  # Full Debian image: git and bash are in it, so no job installs packages. Update tag and digest together.
+  ARCH_PYTHON_IMAGE: docker.io/library/python:3.15.2-trixie@sha256:b856c51ddffa0dfb3a25c7351abd0218857495922cf37352959b17ee03c0c938
+  ARCH_STALE_MODE: warn                       # warn | block (override in the project's CI/CD variables)
+  ARCH_RENDER_SCRIPT: .gitlab/architecture-render.sh
+  ARCH_DRAWIO_IMAGE: docker.io/rlespinasse/drawio-desktop-headless:v1.79.0@sha256:3c02964bd4e1826d31676573800457fe294dbd5ca247f67cf5eaae81426f498b
+
+.architecture-get-checker:
+  before_script:
+    - |
+      python3 - <<'PY'
+      import hashlib, os, sys, urllib.request
+      dst, src = os.environ["ARCH_CHECKER"], os.environ.get("ARCH_CHECKER_VENDORED", "")
+      url = ("https://github.com/opsta/opsta-ai-sdlc-architecture/releases/download/%s/architecture_check.py"
+             % os.environ["ARCH_CHECKER_VERSION"])
+      data = open(src, "rb").read() if src else urllib.request.urlopen(url, timeout=60).read()
+      got = hashlib.sha256(data).hexdigest()
+      if got != os.environ["ARCH_CHECKER_SHA256"]:
+          sys.exit("architecture_check.py sha256 %s does not match ARCH_CHECKER_SHA256 (from %s)" % (got, src or url))
+      os.makedirs(os.path.dirname(dst), exist_ok=True)
+      open(dst, "wb").write(data)
+      PY
+
+architecture-check:
+  extends: .architecture-get-checker
+  image: $ARCH_PYTHON_IMAGE
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - python3 "$ARCH_CHECKER" check
+
+architecture-stale:
+  extends: .architecture-get-checker
+  image: $ARCH_PYTHON_IMAGE
+  variables:
+    GIT_DEPTH: 0
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - git fetch -q origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+    - set +e; python3 "$ARCH_CHECKER" stale --base FETCH_HEAD --mode "$ARCH_STALE_MODE" > stale.md; code=$?; set -e
+    - cat stale.md
+    - |
+      if [ -n "${ARCH_BOT_TOKEN:-}" ]; then
+        python3 - <<'PY'
+      import json, os, urllib.request
+      api = "%s/projects/%s/merge_requests/%s/notes" % (os.environ["CI_API_V4_URL"], os.environ["CI_PROJECT_ID"],
+                                                      os.environ["CI_MERGE_REQUEST_IID"])
+      hdr = {"PRIVATE-TOKEN": os.environ["ARCH_BOT_TOKEN"], "Content-Type": "application/json"}
+      mark = "<!-- opsta-ai-sdlc-architecture:stale -->"
+      body = open("stale.md", encoding="utf-8").read()
+      notes = json.load(urllib.request.urlopen(urllib.request.Request(api + "?per_page=100", headers=hdr)))
+      old = next((n["id"] for n in notes if n.get("body", "").startswith(mark)), None)
+      if not body and old:
+          body = mark + "\nNo stale architecture diagrams now.\n"
+      if body:
+          url, method = (api + "/%d" % old, "PUT") if old else (api, "POST")
+          urllib.request.urlopen(urllib.request.Request(url, json.dumps({"body": body}).encode(), hdr, method=method))
+      PY
+      fi
+    - |
+      case "$ARCH_STALE_MODE" in
+        warn) [ "$code" -le 1 ] || echo "stale check could not run (exit $code)"; exit 0 ;;
+        block) exit "$code" ;;
+        *) echo "ARCH_STALE_MODE must be warn or block"; exit 2 ;;
+      esac
+
+architecture-render-collect:
+  image: $ARCH_PYTHON_IMAGE
+  allow_failure: true
+  variables:
+    GIT_DEPTH: 0
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: ["**/*.drawio.svg"]
+  script:
+    - git fetch -q origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+    - ARCH_BASE=$(git merge-base FETCH_HEAD HEAD) bash "$ARCH_RENDER_SCRIPT" collect
+  artifacts:
+    paths: [.architecture-render/src/]
+    expire_in: 14 days
+
+architecture-render:
+  image:
+    name: $ARCH_DRAWIO_IMAGE
+    entrypoint: [""]
+  needs: [architecture-render-collect]
+  allow_failure: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: ["**/*.drawio.svg"]
+  variables:
+    HOME: /tmp
+    DRAWIO_CMD: /opt/drawio-desktop/entrypoint.sh
+  script:
+    - '[ -d .architecture-render/src ] || { echo "no diagram changed"; exit 0; }'
+    - bash "$ARCH_RENDER_SCRIPT" render
+  artifacts:
+    paths: [.architecture-render/before/, .architecture-render/after/]
+    expire_in: 14 days
+
+architecture-report:
+  extends: .architecture-get-checker
+  image: $ARCH_PYTHON_IMAGE
+  allow_failure: true
+  variables:
+    GIT_DEPTH: 0
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  script:
+    - python3 "$ARCH_CHECKER" report

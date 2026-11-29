@@ -1,0 +1,23 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "opsta-ai-sdlc-architecture: diagrams owed (Kiro IDE)",
+      "description": "Kiro IDE passes no hook output to the agent after an edit and cannot make it continue on Stop, so ask the human once per diagram per session.",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "python3 .kiro/skills/opsta-ai-sdlc-architecture/adapters/kiro/hooks/covers-kiro.py --note"
+      },
+      "timeout": 10,
+      "confirm": {
+        "question": "Code under an architecture diagram's covers may have changed without the diagram. Update or confirm the diagrams now?",
+        "confirmCommand": "python3 .kiro/skills/opsta-ai-sdlc-architecture/adapters/kiro/hooks/covers-kiro.py --confirm",
+        "options": [
+          { "id": "update", "label": "Yes: update or confirm the diagrams now", "run": true },
+          { "id": "later", "label": "Not now", "run": false }
+        ]
+      }
+    }
+  ]
+}

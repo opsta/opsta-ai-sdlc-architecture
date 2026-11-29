@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "opsta-ai-sdlc-architecture: note covered edits",
+      "description": "After the agent edits a file, note which architecture diagrams' covers it touched. Silent; the Stop hook reports.",
+      "trigger": "PostToolUse",
+      "matcher": "^(fs_write|write|create_file|str_replace|fs_append|edit_file|apply_patch|delete_file)$",
+      "action": {
+        "type": "command",
+        "command": "python3 .kiro/skills/opsta-ai-sdlc-architecture/adapters/kiro/hooks/covers-kiro.py record"
+      },
+      "timeout": 10
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+# Long-lived diagrams of this project. The checker (architecture_check.py) reads this file and nothing else.
+# profile    small: one deployable unit or close to it; 01-system-context also shows the containers and there is
+#            no containers entry. full: everything else. Write it; the checker never guesses.
+# language   optional: the documentation language, a tag such as en, th, ja or pt-BR. English when omitted.
+#            Every document and diagram label is written in it.
+# diagrams   the list of long-lived diagrams. Keys per entry (confirmed is optional, the others required):
+#   id         lowercase letters, digits and dashes; the required set uses system-context, containers,
+#              deployment, threat-model, and any id for the main flow
+#   file       path inside this folder, or a list of paths: [04-threat-model.drawio.svg, 04-threats.md]
+#   required   true for the required set, false for project-specific long-lived diagrams
+#   question   the one question this diagram answers
+#   readers    any of: dev, ops, security, owner, customer
+#   covers     globs from the project root; a change there may make the diagram wrong
+#              ("*" stays in one folder, "**" spans folders; a glob that matches nothing yet is a warning)
+#   ignore     optional: globs (from the project root) of files that covers matches but that never change the
+#              picture, e.g. ["docs/**", "**/*_test.go"]; changes to them do not make the diagram stale
+#   ignore_keys optional, .json/.yaml/.yml files only: dotted key paths whose values never change the picture,
+#              "*" for any one key or list index, e.g. ["services.*.deploy.resources", "spec.replicas"]. A change
+#              counts only when the file differs outside these keys. YAML is read with a small built-in parser
+#              (maps, lists, scalars, flow [..] {..}, | and >, several --- documents); a file with anchors,
+#              aliases, tags or << cannot be compared, so every change to it counts and check warns.
+#              Quote globs and key paths that start with "*".
+#   confirmed  YYYY-MM-DD, only when a human checked an unchanged picture against changed code and agreed it is
+#              still right; leave it out otherwise (a date in the future is an error). It is for a one-off change; a
+#              change that never matters belongs in ignore or ignore_keys
+# Supported YAML: this shape only (one-line values, quoted strings, [a, b] lists, true/false, dates).
+# Small project: set profile: small and delete the containers, setup-blueprint and actors entries.
+# Service blueprints are required flows named flows/blueprint-<loop>.md: small 1 (everyday change), full 2-3
+# (first-time setup, everyday change, rollback).
+
+profile: full
+# profile: <why small or full, e.g. "three services deployed separately">
+language: en   # documentation language; English when omitted, set e.g. th to change
+diagrams:
+- id: system-context
+  file: 01-system-context.drawio.svg
+  required: true
+  question: "Who uses the system, and which outside systems does it talk to?"
+  readers: [dev, owner, security]
+  covers: ["<path/to/api-clients/**>"]
+
+- id: containers
+  file: 02-containers.drawio.svg
+  required: true
+  question: "What is deployable, where is data kept, and how do they talk?"
+  readers: [dev, ops, security]
+  covers: ["<charts/**>", "<services/*/Dockerfile>"]
+  # ignore: ["<charts/**/README.md>"]               # optional: covered files that never change this picture
+  # ignore_keys: ["<resources.*>", "<replicaCount>"] # optional: YAML/JSON keys that never change this picture
+
+- id: deployment
+  file: 03-deployment.drawio.svg
+  required: true
+  question: "Where does production run?"
+  readers: [ops, security]
+  covers: ["<deploy/**>", "<terraform/**>"]
+
+- id: threat-model
+  file: [04-threat-model.drawio.svg, 04-threats.md]
+  required: true
+  question: "Where are the trust boundaries, which threats, and which mitigations?"
+  readers: [security, dev, owner]
+  covers: ["<auth/**>", "<deploy/**>"]
+
+- id: blueprint-change
+  file: flows/blueprint-change.md
+  required: true
+  question: "In an everyday change, who does what, when, and where do they get the information?"
+  readers: [dev, owner, ops]
+  covers: ["<.github/workflows/**>", "<CODEOWNERS>"]
+
+- id: blueprint-setup
+  file: flows/blueprint-setup.md
+  required: true
+  question: "In first-time setup, who does what, when, and where do they get the information?"
+  readers: [owner, ops, customer]
+  covers: ["<terraform/**>", "<.github/**>"]
+
+- id: actors
+  file: actors.md
+  required: false
+  question: "For every artefact in the containers view, who creates it, when, and how do they learn what to put in it?"
+  readers: [owner, ops, customer]
+  covers: ["<.github/**>", "<terraform/**>", "<config files actors write>"]
