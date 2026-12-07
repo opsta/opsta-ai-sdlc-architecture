@@ -82,7 +82,7 @@ import sys
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-__version__ = "2.1.0"
+__version__ = "2.1.1"
 
 KEYS = ("id", "file", "required", "question", "readers", "covers", "ignore", "ignore_keys", "confirmed")
 REQUIRED_KEYS = ("id", "file", "required", "question", "readers", "covers")   # ignore, ignore_keys, confirmed optional
@@ -506,14 +506,44 @@ def default_root():
     return git(os.getcwd(), "rev-parse", "--show-toplevel") or os.getcwd()
 
 
-def misplaced(root):
-    """How to move a root-level architecture/ folder to docs/architecture/, or None when there is none."""
-    if not os.path.isfile(os.path.join(root, ROOT_DIR, "diagrams.yaml")):
+# What the skill places in the folder (SKILL.md "Folder layout"): any one of them in a root architecture/ means the
+# folder is in the old place. NUMBERED_RE covers the fixed 01-04 diagrams.
+ROOT_MARKERS = ("diagrams.yaml", PROGRESS_DIR, "README.md", "actors.md", "04-threats.md", "flows", "decisions",
+                "domain", "drafts", "archive")
+NUMBERED_RE = re.compile(r"^0[1-4]-[A-Za-z0-9._-]+\.(drawio\.svg|drawio|svg)$")
+
+
+def root_marker(root):
+    """The first thing the skill places in the folder that a root-level architecture/ holds, or None."""
+    base = os.path.join(root, ROOT_DIR)
+    if not os.path.isdir(base):
         return None
-    return ("%s/ at the repository root is not allowed; the folder lives in %s/ in every repository. Move it: "
-            "mkdir -p docs && git mv %s %s, then fix the paths in %s/diagrams.yaml and the links that pointed into "
-            "%s/ (README.md, CLAUDE.md or AGENTS.md, CI files)" % (ROOT_DIR, ARCH_DIR, ROOT_DIR, ARCH_DIR, ARCH_DIR,
-                                                                    ROOT_DIR))
+    for name in ROOT_MARKERS:
+        if os.path.lexists(os.path.join(base, name)):
+            return name
+    try:
+        names = sorted(os.listdir(base))
+    except OSError:
+        return None
+    return next((n for n in names if NUMBERED_RE.match(n)), None)
+
+
+def misplaced(root):
+    """How to move a root-level architecture/ folder to docs/architecture/, or None when there is none.
+    The one rule for every script (progress scripts too): a root architecture/ that holds diagrams.yaml, progress/
+    or any other file or folder the skill places there is an error; the folder lives in docs/architecture/."""
+    found = root_marker(root)
+    if found is None:
+        return None
+    if found == "diagrams.yaml":
+        return ("%s/ at the repository root is not allowed; the folder lives in %s/ in every repository. Move it: "
+                "mkdir -p docs && git mv %s %s, then fix the paths in %s/diagrams.yaml and the links that pointed "
+                "into %s/ (README.md, CLAUDE.md or AGENTS.md, CI files)" % (ROOT_DIR, ARCH_DIR, ROOT_DIR, ARCH_DIR,
+                                                                          ARCH_DIR, ROOT_DIR))
+    what = found + ("/" if os.path.isdir(os.path.join(root, ROOT_DIR, found)) else "")
+    return ("%s/%s at the repository root is not allowed; the folder lives in %s/ in every repository. Move it: "
+            "mkdir -p docs && git mv %s %s, then fix the paths that pointed into %s/ (README.md, CLAUDE.md or "
+            "AGENTS.md, CI files, links)" % (ROOT_DIR, what, ARCH_DIR, ROOT_DIR, ARCH_DIR, ROOT_DIR))
 
 
 def safe_rel(path):

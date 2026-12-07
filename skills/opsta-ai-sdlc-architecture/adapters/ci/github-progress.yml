@@ -34,12 +34,12 @@ permissions:
 env:
   ARCH_DIR: docs/architecture
   ARCH_TOOLS: .architecture-check                    # where each job puts the verified tools
-  ARCH_CHECKER_VERSION: v2.1.0
-  ARCH_CHECKER_SHA256: 075e779ab25c46385e28e87f898ada1ef52d0fc2bf1c9e8f3089caaf000756ec    # filled by the release export; the release page lists them
-  ARCH_PROGRESS_CHECK_SHA256: 1db535724463975352d27fb8f3987a40b42eb1277b58ad9f7c7d436a50eae52e
-  ARCH_PROGRESS_INGEST_SHA256: f3704fa2bdc20637a37ec731968df0bfcd0e4bf95bbdad5041b3c69750f19bb5
-  ARCH_PROGRESS_REPORT_SHA256: ffd33105790b071efac3f125b52b898f7b7ed4b349c0909fad8ab371c838d80f
-  ARCH_PROGRESS_CONFIRM_SHA256: 5dca2b620e5ed9a7998431181e93e426b1e48136a660c0918ed83197626746f7
+  ARCH_CHECKER_VERSION: v2.1.1
+  ARCH_CHECKER_SHA256: b5de7547ae0389f6177b790166cb9d2bd4389d0641b4438844f6f7179daeca59    # filled by the release export; the release page lists them
+  ARCH_PROGRESS_CHECK_SHA256: b850e80fc028d5e4e3b7806598e6905b55152f705e5f7e0f6b2d8de3b9d985e9
+  ARCH_PROGRESS_INGEST_SHA256: e09ace868d01f12525256c813bbd3daa995b68300d67e30cd35efbdd7c3515b3
+  ARCH_PROGRESS_REPORT_SHA256: 47a33641c9d72e3a5c869bd0aa7e8572d572b7cd201ba8ab5e308536b433dfb5
+  ARCH_PROGRESS_CONFIRM_SHA256: e1aa7a2dd6fded5d579580d9aff0076d6abf4581e6ec828078a3d0da58512a7d
   ARCH_TOOLS_VENDORED: ""                            # e.g. scripts/ (holding the five scripts) to skip the download
   PROGRESS_ACCEPTANCE_WORKFLOW: acceptance           # the workflow that runs the scenarios (as in progress-bot.yml)
   PROGRESS_ACCEPTANCE_WORKFLOW_PATH: .github/workflows/acceptance.yml   # its file (required by --verify-runs)

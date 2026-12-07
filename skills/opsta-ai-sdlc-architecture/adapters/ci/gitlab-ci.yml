@@ -16,8 +16,8 @@
 # The pipeline runs no AI: diagrams are updated in the developer's harness and reviewed in the MR.
 variables:
   ARCH_CHECKER: .architecture-check/architecture_check.py   # where each job puts the verified checker
-  ARCH_CHECKER_VERSION: v2.1.0
-  ARCH_CHECKER_SHA256: 075e779ab25c46385e28e87f898ada1ef52d0fc2bf1c9e8f3089caaf000756ec          # filled by the release export; the release page lists it
+  ARCH_CHECKER_VERSION: v2.1.1
+  ARCH_CHECKER_SHA256: b5de7547ae0389f6177b790166cb9d2bd4389d0641b4438844f6f7179daeca59          # filled by the release export; the release page lists it
   ARCH_CHECKER_VENDORED: ""                                # e.g. scripts/architecture_check.py to skip the download
   ARCH_DIR: docs/architecture
   # Full Debian image: git and bash are in it, so no job installs packages. Update tag and digest together.

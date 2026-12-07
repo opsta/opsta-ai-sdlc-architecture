@@ -22,8 +22,8 @@ permissions:
   contents: read
 env:
   CHECKER: .architecture-check/architecture_check.py      # where each job puts the verified checker
-  ARCH_CHECKER_VERSION: v2.1.0
-  ARCH_CHECKER_SHA256: 075e779ab25c46385e28e87f898ada1ef52d0fc2bf1c9e8f3089caaf000756ec        # filled by the release export; the release page lists it
+  ARCH_CHECKER_VERSION: v2.1.1
+  ARCH_CHECKER_SHA256: b5de7547ae0389f6177b790166cb9d2bd4389d0641b4438844f6f7179daeca59        # filled by the release export; the release page lists it
   ARCH_CHECKER_VENDORED: ""                              # e.g. scripts/architecture_check.py to skip the download
   ARCH_STALE_MODE: ${{ vars.ARCH_STALE_MODE || 'warn' }}  # warn | block, set as a repository variable
   DRAWIO_IMAGE: docker.io/rlespinasse/drawio-desktop-headless:v1.79.0@sha256:3c02964bd4e1826d31676573800457fe294dbd5ca247f67cf5eaae81426f498b

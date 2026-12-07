@@ -190,7 +190,7 @@ def main(argv=None):
         if where is None:
             print("--dir must be a plain relative path inside the project", file=sys.stderr)
             return 2
-        moved = pc.misplaced(where[0])
+        moved = pc.ac.misplaced(where[0])
         if moved:
             print("progress report: %s" % moved, file=sys.stderr)
             return 2

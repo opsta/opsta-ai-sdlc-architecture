@@ -1128,19 +1128,6 @@ def resolve(a):
     return root, adir, os.path.join(root, adir)
 
 
-def misplaced(root):
-    """How to move a root-level architecture/ folder (diagrams or progress) to docs/architecture/, or None.
-    The same rule as the checker: the folder lives in docs/architecture/ in every repository."""
-    moved = ac.misplaced(root)
-    if moved:
-        return moved
-    if not os.path.lexists(os.path.join(root, ac.ROOT_DIR, ac.PROGRESS_DIR, "progress.yaml")):
-        return None
-    return ("%s/%s/ at the repository root is not allowed; the folder lives in %s/ in every repository. Move it: "
-            "mkdir -p docs && git mv %s %s, then fix the paths that pointed into %s/ (CI files, links)"
-            % (ac.ROOT_DIR, ac.PROGRESS_DIR, ac.ARCH_DIR, ac.ROOT_DIR, ac.ARCH_DIR, ac.ROOT_DIR))
-
-
 def parser(desc):
     ap = argparse.ArgumentParser(description=desc)
     ap.add_argument("--root")
@@ -1207,7 +1194,7 @@ def main(argv=None):
             print("--verify-runs: " + problem, file=sys.stderr)
             return 2
         res = load(where[2], today, where[1], a.allow_local, verifier)
-        moved = misplaced(where[0])
+        moved = ac.misplaced(where[0])
         if moved:
             res = res._replace(errors=[moved] + res.errors)
         if a.base is not None:
