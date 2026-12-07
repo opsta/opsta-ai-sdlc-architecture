@@ -7,8 +7,8 @@ inclusion: always
 This project uses the `opsta-ai-sdlc-architecture` skill (`.kiro/skills/opsta-ai-sdlc-architecture/SKILL.md`).
 Read the skill before you create or change anything in the architecture folder; this file is only the trigger.
 
-- Before you edit code, read `architecture/diagrams.yaml` (or the folder named by a line
-  `opsta-ai-sdlc-architecture folder: <path>` in `AGENTS.md`): it lists which code paths (`covers`) each
+- Before you edit code, read `docs/architecture/diagrams.yaml` (the architecture folder is always
+  `docs/architecture/`, never `architecture/` at the root): it lists which code paths (`covers`) each
   long-lived diagram describes.
 - When you change a file under a diagram's `covers`, the diagram is part of the same change: update it, render it
   and look at the picture; or, if it is still right, show it to the human and set `confirmed` to today only after

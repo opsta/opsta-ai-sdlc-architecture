@@ -1,6 +1,6 @@
 ---
 name: opsta-ai-sdlc-architecture
-description: Use when creating or changing architecture docs or diagrams, starting a project, or editing code under a covers path in architecture/diagrams.yaml. Which diagrams, where, kept current.
+description: Use when creating or changing architecture docs or diagrams, starting a project, or editing code under a covers path in docs/architecture/diagrams.yaml. Which diagrams, where, kept current.
 ---
 
 # Architecture diagrams that stay true to the code
@@ -18,10 +18,10 @@ such as opsta-diagrams, or the draw.io CLI). Default formats are below.
 | Long-lived, project-specific | user journey, context map, ER, state machine, CI/CD flow | yes, `required: false` | yes |
 | Short-lived | quiz or explanation pictures, feature design, spike, customer-facing version | no | no |
 
-Short-lived diagrams live in `architecture/drafts/` (or in the feature's own spec folder). When one turns out to
+Short-lived diagrams live in `docs/architecture/drafts/` (or in the feature's own spec folder). When one turns out to
 describe the whole system, **promote** it: move it into the long-lived folders and add it to `diagrams.yaml`.
 A customer-facing picture is **derived** from the long-lived source (for example a polished drawing made from a
-Mermaid flow). It is short-lived output; the source stays the one in `architecture/`, and is never replaced by it.
+Mermaid flow). It is short-lived output; the source stays the one in `docs/architecture/`, and is never replaced by it.
 
 ## Every diagram names its question and its readers
 
@@ -102,7 +102,7 @@ cannot answer from the repository stays `?` and becomes a question to a human; n
 ## Folder layout
 
 ```
-architecture/                     the folder name is fixed; numbers 01-04 are fixed (read outside-in)
+docs/architecture/                the path is fixed in every repository; numbers 01-04 are fixed (read outside-in)
   README.md                       brief, actors, glossary, constraints, quality scenarios, a link to every diagram
   actors.md                       full profile: who creates every artefact, when, how they learn what to put in it
   diagrams.yaml                   the only list of long-lived diagrams; the checker reads this file alone
@@ -118,10 +118,15 @@ architecture/                     the folder name is fixed; numbers 01-04 are fi
   archive/                        retired diagrams
 ```
 
-The folder sits at the repository root. A project that must keep it elsewhere writes one line in `CLAUDE.md` or
-`AGENTS.md`: `opsta-ai-sdlc-architecture folder: docs/architecture` (a relative path inside the project).
+**Where it lives:** the folder is `docs/architecture/` in every repository, and decisions are in
+`docs/architecture/decisions/`; an `architecture/` folder at the repository root is not allowed (the checker
+reports it as an error), and no other location is set per project. To move an existing root folder:
+`mkdir -p docs && git mv architecture docs/architecture`, then fix every path that pointed into `architecture/`:
+`file:` entries in `diagrams.yaml` if they carry the folder, Markdown links into the folder (README, CLAUDE.md,
+AGENTS.md, other docs), CI files that pass `--dir architecture`, and the relative links inside the moved files
+that point outside it (one more `../`). Then run `check` and render the pictures once.
 Starting a new project: copy `templates/` into the folder, fill every `<...>` and draw the pictures.
-A complete example: [examples/self/architecture/](examples/self/architecture/README.md) (the skill's own folder).
+A complete example: [examples/self/docs/architecture/](examples/self/docs/architecture/README.md) (the skill's own folder).
 
 ## Formats
 
@@ -247,7 +252,7 @@ The architecture work is done when:
 | "I checked the code myself, so I can bump `confirmed`." | `confirmed` means a human looked. Update the picture or ask. |
 | "CI will fix the stale diagram after I push." | The pipeline has no AI. Update the picture here, in this change. |
 | "This memory bump never matters; I'll add it to `ignore_keys`." | Only when the human asked. Otherwise update or ask for `confirmed`. |
-| "Docs go in `docs/architecture/`, ADRs in `docs/adr/`." | `architecture/` at the root; decisions in `architecture/decisions/`. |
+| "Put it in `architecture/` at the root, ADRs in `docs/adr/`." | Always `docs/architecture/`; decisions in `docs/architecture/decisions/`. |
 | "Keep `x.drawio` and export `x.svg` next to it." | One `.drawio.svg`, uncompressed, one page. |
 | "Context is enough for now; threat model later." | The required set is the minimum, even for a demo. |
 | "The XML edit looks right." | Render it after the last edit and open the PNG. |

@@ -14,8 +14,8 @@ This Unit's infrastructure specification is written; its code is not. Bring the 
 line with it now, following the `opsta-ai-sdlc-architecture` skill (`SKILL.md`, "When you change code under a
 covers path").
 
-1. Read the project's `diagrams.yaml` (`architecture/`, or the folder a line
-   `opsta-ai-sdlc-architecture folder: <path>` in `CLAUDE.md` or `AGENTS.md` names). List the diagrams this Unit
+1. Read the project's `docs/architecture/diagrams.yaml` (the architecture folder is always
+   `docs/architecture/`). List the diagrams this Unit
    touches: those whose `covers` match paths this Unit will create or change, and those whose subject the
    infrastructure specification changes (deployment, containers, data stores, external calls, trust boundaries;
    a new data store, boundary or external call also changes the threat model).

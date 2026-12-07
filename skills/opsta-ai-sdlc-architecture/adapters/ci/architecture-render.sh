@@ -9,7 +9,7 @@
 #                                    .architecture-render/<side>/*.png. Uses $DRAWIO_CMD when set (inside the
 #                                    draw.io image), else `docker run --network none` of the pinned $DRAWIO_IMAGE.
 set -eu
-dir=${ARCH_DIR:-architecture}
+dir=${ARCH_DIR:-docs/architecture}
 case "${1:-}" in
   collect)
     : "${ARCH_BASE:?set ARCH_BASE to the merge base of the target branch and HEAD}"

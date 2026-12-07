@@ -60,8 +60,8 @@ needs it.
 
 Read the Inception artifacts of this record: requirements (quality attributes and constraints), the domain design
 components and decisions, the contracts (if any), the units of work and their dependencies. Find the project's
-architecture folder (`architecture/`, or the folder named by a line `opsta-ai-sdlc-architecture folder: <path>`
-in `CLAUDE.md` or `AGENTS.md`) and read its `diagrams.yaml` if it exists.
+architecture folder (always `docs/architecture/`; an `architecture/` at the root is moved there as the skill says)
+and read its `diagrams.yaml` if it exists.
 
 ### Step 2: Create or update the long-lived diagrams from the whole-system design
 

@@ -3,7 +3,7 @@
 # ARCH_CHECKER_SHA256 (change both together). Runners that cannot reach GitHub: commit the release's
 # architecture_check.py to the project and set ARCH_CHECKER_VENDORED to its path; the sha256 is checked the same way.
 # Jobs:
-#   architecture-check    structure of architecture/ (blocking)
+#   architecture-check    structure of docs/architecture/ (blocking)
 #   architecture-stale    MR mode: one MR note listing diagrams whose covers changed (ignore rules applied).
 #                         ARCH_STALE_MODE decides what it does: warn (default) notes and passes, block notes and
 #                         fails the job, which blocks the merge with "Pipelines must succeed". Posting the note
@@ -16,10 +16,10 @@
 # The pipeline runs no AI: diagrams are updated in the developer's harness and reviewed in the MR.
 variables:
   ARCH_CHECKER: .architecture-check/architecture_check.py   # where each job puts the verified checker
-  ARCH_CHECKER_VERSION: v1.0.1
-  ARCH_CHECKER_SHA256: e58f001b506beb998bcbc25a172b1edb9992d67113f6200bd16bfa03a40b9995          # filled by the release export; the release page lists it
+  ARCH_CHECKER_VERSION: v2.0.0
+  ARCH_CHECKER_SHA256: 384b60b633337e647a24a877b972ed6b98d12f53b9eaf4efab2ebbd6ec694f79          # filled by the release export; the release page lists it
   ARCH_CHECKER_VENDORED: ""                                # e.g. scripts/architecture_check.py to skip the download
-  ARCH_DIR: architecture
+  ARCH_DIR: docs/architecture
   # Full Debian image: git and bash are in it, so no job installs packages. Update tag and digest together.
   ARCH_PYTHON_IMAGE: docker.io/library/python:3.15.2-trixie@sha256:b856c51ddffa0dfb3a25c7351abd0218857495922cf37352959b17ee03c0c938
   ARCH_STALE_MODE: warn                       # warn | block (override in the project's CI/CD variables)

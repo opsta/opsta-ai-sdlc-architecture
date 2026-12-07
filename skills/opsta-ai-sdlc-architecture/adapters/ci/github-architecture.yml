@@ -3,7 +3,7 @@
 # ARCH_CHECKER_SHA256 (change both together). No access to GitHub releases: commit the release's
 # architecture_check.py to the project and set ARCH_CHECKER_VENDORED to its path; the sha256 is checked the same way.
 # Jobs:
-#   check   structure of architecture/ (blocking: make it a required status check)
+#   check   structure of docs/architecture/ (blocking: make it a required status check)
 #   stale   PR mode: one PR comment listing diagrams whose covers changed (ignore rules applied). The repository
 #           variable ARCH_STALE_MODE decides what it does: warn (default) comments and passes, block comments and
 #           fails the job (make it a required status check to block the merge).
@@ -22,8 +22,8 @@ permissions:
   contents: read
 env:
   CHECKER: .architecture-check/architecture_check.py      # where each job puts the verified checker
-  ARCH_CHECKER_VERSION: v1.0.1
-  ARCH_CHECKER_SHA256: e58f001b506beb998bcbc25a172b1edb9992d67113f6200bd16bfa03a40b9995        # filled by the release export; the release page lists it
+  ARCH_CHECKER_VERSION: v2.0.0
+  ARCH_CHECKER_SHA256: 384b60b633337e647a24a877b972ed6b98d12f53b9eaf4efab2ebbd6ec694f79        # filled by the release export; the release page lists it
   ARCH_CHECKER_VENDORED: ""                              # e.g. scripts/architecture_check.py to skip the download
   ARCH_STALE_MODE: ${{ vars.ARCH_STALE_MODE || 'warn' }}  # warn | block, set as a repository variable
   DRAWIO_IMAGE: docker.io/rlespinasse/drawio-desktop-headless:v1.79.0@sha256:3c02964bd4e1826d31676573800457fe294dbd5ca247f67cf5eaae81426f498b

@@ -34,7 +34,7 @@ Run from the project root, in a shell (bash, zsh, or Git Bash on Windows):
 
 ```bash
 # 1. Fetch only the skill folder of the chosen release into a temporary directory.
-ref=v1.0.1   # release tag to install; empty = latest commit of the default branch
+ref=v2.0.0   # release tag to install; empty = latest commit of the default branch
 tmp=$(mktemp -d)
 git clone --depth 1 --filter=blob:none --sparse ${ref:+--branch "$ref"} \
   https://github.com/opsta/opsta-ai-sdlc-architecture.git "$tmp/src"
@@ -69,7 +69,7 @@ rm -rf "$tmp"
 
 Then tell the user what was installed and the `tree:` line. If the project is in git, ask the user before
 committing; with a yes, commit only those paths, `git add -- .kiro && git commit -m "..." -- .kiro`, so the
-whole project gets the same rules and nothing else staged goes in with it. A project without `architecture/`
+whole project gets the same rules and nothing else staged goes in with it. A project without `docs/architecture/`
 yet: follow the skill ("Starting a new project") to create it.
 
 To move to a newer release, set `ref` in step 1 to the new tag and run steps 1 to 5 again; read the release notes

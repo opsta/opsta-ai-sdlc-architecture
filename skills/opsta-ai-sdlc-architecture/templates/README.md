@@ -2,7 +2,7 @@
 
 <One sentence: what the system does and for whom.>
 
-<!-- A complete example: https://github.com/opsta/opsta-ai-sdlc-architecture/tree/main/skills/opsta-ai-sdlc-architecture/examples/self/architecture (delete this line) -->
+<!-- A complete example: https://github.com/opsta/opsta-ai-sdlc-architecture/tree/main/skills/opsta-ai-sdlc-architecture/examples/self/docs/architecture (delete this line) -->
 
 ## Brief
 

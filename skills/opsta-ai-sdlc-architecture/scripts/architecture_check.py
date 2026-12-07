@@ -8,8 +8,9 @@
 
 --root  the project root that `covers` globs are relative to (default: git top level of the current directory,
         else the current directory).
---dir   the architecture folder, relative to the root (default: the value of a line
-        "opsta-ai-sdlc-architecture folder: <path>" in <root>/CLAUDE.md or AGENTS.md, else "architecture").
+--dir   the architecture folder, relative to the root (default: docs/architecture, the one place it lives in
+        every repository). An `architecture/` folder at the root is not allowed: `check` reports it as an error
+        and says how to move it.
 
 check   structure, the human-facing documents, and every relative link in the folder's Markdown files (drafts/ and
         archive/ excepted) points at a file or folder that exists. Exit 0 when there are no errors (warnings
@@ -77,7 +78,7 @@ import sys
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-__version__ = "1.0.1"
+__version__ = "2.0.0"
 
 KEYS = ("id", "file", "required", "question", "readers", "covers", "ignore", "ignore_keys", "confirmed")
 REQUIRED_KEYS = ("id", "file", "required", "question", "readers", "covers")   # ignore, ignore_keys, confirmed optional
@@ -91,7 +92,8 @@ LANGUAGE_RE = re.compile(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$")
 READERS = ("dev", "ops", "security", "owner", "customer")
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-FOLDER_LINE = re.compile(r"opsta-ai-sdlc-architecture folder:[ \t]*([^\s`]+)", re.I)
+ARCH_DIR = "docs/architecture"   # where the folder lives, in every repository
+ROOT_DIR = "architecture"        # the old place at the repository root, not allowed
 SAFE_PATH = re.compile(r"^[A-Za-z0-9._/-]{1,200}$")
 SHORT_LIVED = ("drafts", "archive")
 MARK = "<!-- opsta-ai-sdlc-architecture:stale -->"
@@ -499,17 +501,14 @@ def default_root():
     return git(os.getcwd(), "rev-parse", "--show-toplevel") or os.getcwd()
 
 
-def folder_override(root):
-    """The architecture folder named in CLAUDE.md / AGENTS.md, if it is a plain relative path inside the project."""
-    for name in ("CLAUDE.md", "AGENTS.md"):
-        p = os.path.join(root, name)
-        try:
-            m = FOLDER_LINE.search(read_file(p, 65536, head=True).decode("utf-8", "replace"))
-        except (OSError, FileRefused):
-            continue
-        if m:
-            return safe_rel(m.group(1).rstrip("/"))
-    return None
+def misplaced(root):
+    """How to move a root-level architecture/ folder to docs/architecture/, or None when there is none."""
+    if not os.path.isfile(os.path.join(root, ROOT_DIR, "diagrams.yaml")):
+        return None
+    return ("%s/ at the repository root is not allowed; the folder lives in %s/ in every repository. Move it: "
+            "mkdir -p docs && git mv %s %s, then fix the paths in %s/diagrams.yaml and the links that pointed into "
+            "%s/ (README.md, CLAUDE.md or AGENTS.md, CI files)" % (ROOT_DIR, ARCH_DIR, ROOT_DIR, ARCH_DIR, ARCH_DIR,
+                                                                    ROOT_DIR))
 
 
 def safe_rel(path):
@@ -1032,10 +1031,11 @@ def cmd_check(root, adir):
     errors, warnings = [], []
     base = os.path.join(root, adir)
     REFUSED.clear()
+    moved = misplaced(root)
     try:
         top, items = load(root, adir)
     except FileNotFoundError:
-        print("ERROR %s/diagrams.yaml not found" % adir)
+        print("ERROR %s" % moved if moved else "ERROR %s/diagrams.yaml not found" % adir)
         print("check: 1 errors, 0 warnings")
         return 1
     except ManifestError as e:
@@ -1044,6 +1044,8 @@ def cmd_check(root, adir):
         return 1
 
     ids, today = {}, datetime.date.today().isoformat()
+    if moved:
+        errors.append(moved)
     for k, (n, _) in sorted(top.items()):
         if k not in TOP_KEYS:
             errors.append("diagrams.yaml line %d: unknown top-level key %s (allowed: %s)" % (n, k, ", ".join(TOP_KEYS)))
@@ -1755,7 +1757,8 @@ def cmd_stale(root, adir, base_ref, worktree=False, mode=None):
     try:
         _, items = load(root, adir)
     except (OSError, ManifestError) as e:
-        print("stale: cannot read %s/diagrams.yaml: %s" % (adir, e), file=sys.stderr)
+        moved = misplaced(root)
+        print("stale: " + moved if moved else "stale: cannot read %s/diagrams.yaml: %s" % (adir, e), file=sys.stderr)
         return 2
     bad = entry_glob_problem(items)
     if bad:
@@ -1787,7 +1790,8 @@ def cmd_report(root, adir):
     try:
         _, items = load(root, adir)
     except (OSError, ManifestError) as e:
-        print("report: cannot read %s/diagrams.yaml: %s" % (adir, e), file=sys.stderr)
+        moved = misplaced(root)
+        print("report: " + moved if moved else "report: cannot read %s/diagrams.yaml: %s" % (adir, e), file=sys.stderr)
         return 2
     bad = entry_glob_problem(items)
     if bad:
@@ -1800,7 +1804,7 @@ def cmd_report(root, adir):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Check an architecture/ folder (opsta-ai-sdlc-architecture).")
+    ap = argparse.ArgumentParser(description="Check the docs/architecture/ folder (opsta-ai-sdlc-architecture).")
     ap.add_argument("cmd", choices=["check", "stale", "report"])
     ap.add_argument("--root")
     ap.add_argument("--dir")
@@ -1817,7 +1821,7 @@ def main(argv=None):
 
 def run(a):
     root = os.path.abspath(a.root or default_root())
-    adir = a.dir.rstrip("/") if a.dir else (folder_override(root) or "architecture")
+    adir = a.dir.rstrip("/") if a.dir else ARCH_DIR
     if not safe_rel(adir):
         print("--dir must be a plain relative path inside the project", file=sys.stderr)
         return 2

@@ -1,6 +1,6 @@
 {
   "name": "opsta-ai-sdlc-architecture",
-  "description": "Use when creating or changing architecture docs or diagrams, starting a project, or editing code under a covers path in architecture/diagrams.yaml. Which diagrams, where, kept current.",
+  "description": "Use when creating or changing architecture docs or diagrams, starting a project, or editing code under a covers path in docs/architecture/diagrams.yaml. Which diagrams, where, kept current.",
   "owner": {
     "name": "Opsta (Thailand) Co., Ltd."
   },
@@ -8,7 +8,7 @@
     {
       "name": "opsta-ai-sdlc-architecture",
       "source": "./",
-      "description": "Use when creating or changing architecture docs or diagrams, starting a project, or editing code under a covers path in architecture/diagrams.yaml. Which diagrams, where, kept current."
+      "description": "Use when creating or changing architecture docs or diagrams, starting a project, or editing code under a covers path in docs/architecture/diagrams.yaml. Which diagrams, where, kept current."
     }
   ]
 }

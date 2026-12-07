@@ -1,11 +1,12 @@
 # opsta-ai-sdlc-architecture
 
 An agent skill that sets which architecture diagrams every project keeps, where they live, and how a diagram that
-no longer matches the code is caught. `architecture/diagrams.yaml` lists each long-lived diagram with the question
+no longer matches the code is caught. The folder is `docs/architecture/` in every repository (never
+`architecture/` at the root). `docs/architecture/diagrams.yaml` lists each long-lived diagram with the question
 it answers, its readers and the code paths it covers; when a change touches those paths, the diagram is updated in
 the same pull request or a human confirms it is still right.
 
-See a finished example: [`skills/opsta-ai-sdlc-architecture/examples/self/architecture/`](skills/opsta-ai-sdlc-architecture/examples/self/architecture/README.md),
+See a finished example: [`skills/opsta-ai-sdlc-architecture/examples/self/docs/architecture/`](skills/opsta-ai-sdlc-architecture/examples/self/docs/architecture/README.md),
 the skill's own architecture folder (small profile: system context, deployment, threat model, a service
 blueprint and a decision table).
 

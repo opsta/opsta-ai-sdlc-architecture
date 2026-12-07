@@ -1,8 +1,8 @@
 # Architecture of opsta-ai-sdlc-architecture
 
-A worked example: the skill's own `architecture/` folder, written with the skill itself (small profile, English).
+A worked example: the skill's own `docs/architecture/` folder, written with the skill itself (small profile, English).
 The skill tells every project which architecture diagrams it keeps, where they live, and how a stale one is caught.
-Its source is [SKILL.md](../../../SKILL.md); copy this folder's shape, not its content.
+Its source is [SKILL.md](../../../../SKILL.md); copy this folder's shape, not its content.
 
 ## Brief
 
@@ -18,7 +18,7 @@ Its source is [SKILL.md](../../../SKILL.md); copy this folder's shape, not its c
 | Actor | Job (one line) | Artefacts they own |
 |---|---|---|
 | Developer | asks the AI agent for changes, reviews the pictures in the pull request | the pull request, a `confirmed` date after checking a picture |
-| AI agent | changes code and pictures in the same pull request, renders and looks at every changed picture | files in `architecture/` |
+| AI agent | changes code and pictures in the same pull request, renders and looks at every changed picture | files in `docs/architecture/` |
 | System owner | writes the brief, makes the decisions recorded in `decisions/` | the brief, `decisions/` |
 | CI maintainer | adds the checker jobs and chooses whether a stale diagram warns or blocks | the CI file, `ARCH_STALE_MODE` |
 

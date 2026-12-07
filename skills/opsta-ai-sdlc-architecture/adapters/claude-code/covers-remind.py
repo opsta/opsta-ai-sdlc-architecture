@@ -2,10 +2,9 @@
 # Copyright 2026 Opsta (Thailand) Co., Ltd. SPDX-License-Identifier: Apache-2.0
 """Claude Code hooks for opsta-ai-sdlc-architecture.
 
-PostToolUse (Edit|Write|MultiEdit): when the edited file matches a `covers` glob in <project>/architecture/
-diagrams.yaml (folder overridable by a line "opsta-ai-sdlc-architecture folder: <path>" in CLAUDE.md or AGENTS.md),
-add one early reminder as additionalContext, at most once per diagram per session. It also records, per session,
-which diagrams' covers were edited and which diagram files were edited.
+PostToolUse (Edit|Write|MultiEdit): when the edited file matches a `covers` glob in
+<project>/docs/architecture/diagrams.yaml (the folder's one place in every repository), add one early reminder as
+additionalContext, at most once per diagram per session. It also records, per session, which diagrams' covers were edited and which diagram files were edited.
 
 Stop: agents also edit through Bash (sed, heredocs, scripts), which no PostToolUse matcher sees. So at Stop the
 changed paths are the recorded ones plus `git diff --name-only HEAD` plus untracked files; a diagram whose covers
@@ -75,7 +74,7 @@ def project(ac, cwd):
     except (OSError, subprocess.SubprocessError):
         root = cwd
     root = os.path.realpath(root)
-    return root, ac.folder_override(root) or "architecture"
+    return root, ac.ARCH_DIR
 
 
 def project_rel(root, cwd, path):
