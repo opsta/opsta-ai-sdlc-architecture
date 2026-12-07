@@ -1,0 +1,106 @@
+# Progress of the blueprint steps (optional module, schema progress/v1; see references/progress.md).
+# Not adopting it? Delete this progress/ folder; the step ids in the blueprints do no harm.
+# Humans write: title, owner, hill, note, the .feature files. CI writes run evidence.
+# The step owner alone adds owner-confirm (approving the PR, enforced by CODEOWNERS).
+# The AI never writes stage works or in-use, run evidence or owner-confirm: the checker computes the stage.
+schema: progress/v1
+product: "<system name>"
+freshness_days: 14                     # a passing run older than this no longer proves works
+journeys:
+  - id: J1
+    title: "First-time setup"
+    steps:
+      - id: J1.S1
+        title: "starts setup for a new app"
+        blueprint: flows/blueprint-setup.md
+        owner: "<owner>"
+        stage: not-started             # a claim; the checker computes the stage
+        hill: {side: uphill, draft: true}  # the owner sets it and removes draft
+        evidence: []
+      - id: J1.S2
+        title: "lists what the platform team must create"
+        blueprint: flows/blueprint-setup.md
+        owner: "<owner>"
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        evidence: []
+      - id: J1.S3
+        title: "asks for access and secrets"
+        blueprint: flows/blueprint-setup.md
+        owner: "<owner>"
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        evidence: []
+      - id: J1.S4
+        title: "creates the identity and the state store"
+        blueprint: flows/blueprint-setup.md
+        owner: "<owner>"
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        evidence: []
+      - id: J1.S5
+        title: "adds rulesets and repository secrets"
+        blueprint: flows/blueprint-setup.md
+        owner: "<owner>"
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        evidence: []
+      - id: J1.S6
+        title: "first change can run"
+        blueprint: flows/blueprint-setup.md
+        owner: "<owner>"
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        evidence: []
+  - id: J2
+    title: "Everyday change"
+    steps:
+      - id: J2.S1
+        title: "asks for a change"
+        blueprint: flows/blueprint-change.md
+        owner: "<owner>"
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        evidence: []
+      - id: J2.S2
+        title: "opens a pull request"
+        blueprint: flows/blueprint-change.md
+        owner: "<owner>"
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        evidence: []
+      - id: J2.S3
+        title: "runs checks"
+        blueprint: flows/blueprint-change.md
+        owner: "<owner>"
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        evidence: []
+      - id: J2.S4
+        title: "results on the pull request"
+        blueprint: flows/blueprint-change.md
+        owner: "<owner>"
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        evidence: []
+      - id: J2.S5
+        title: "approves and merges"
+        blueprint: flows/blueprint-change.md
+        owner: "<owner>"
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        evidence: []
+      - id: J2.S6
+        title: "deploys the merged commit"
+        blueprint: flows/blueprint-change.md
+        owner: "<owner>"
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        evidence: []
+      - id: J2.S7
+        title: "tells the developer it is live"
+        blueprint: flows/blueprint-change.md
+        owner: "<owner>"
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        evidence: []

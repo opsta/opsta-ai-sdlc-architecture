@@ -34,3 +34,11 @@ diagrams:
   question: "When a pull request changes covered code, how are the pictures updated and reviewed until the merge?"
   readers: [dev, owner]
   covers: ["skills/opsta-ai-sdlc-architecture/SKILL.md", "skills/opsta-ai-sdlc-architecture/adapters/**", "skills/opsta-ai-sdlc-architecture/scripts/**"]
+
+- id: blueprint-adopt
+  file: flows/blueprint-adopt.md
+  required: true
+  question: "How does a team go from installing the skill to a release that carries the progress overlay?"
+  readers: [dev, owner]
+  covers: ["skills/opsta-ai-sdlc-architecture/templates/**", "skills/opsta-ai-sdlc-architecture/scripts/**", "skills/opsta-ai-sdlc-architecture/adapters/**"]
+  ignore: ["skills/opsta-ai-sdlc-architecture/adapters/**/README.md"]

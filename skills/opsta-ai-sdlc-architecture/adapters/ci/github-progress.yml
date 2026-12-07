@@ -1,0 +1,125 @@
+# opsta-ai-sdlc-architecture progress module, PR checks for GitHub Actions. Copy to .github/workflows/progress.yml.
+# Each job downloads the tools (architecture_check.py and the progress_*.py scripts) from the skill's GitHub release
+# ARCH_CHECKER_VERSION and refuses any file whose sha256 differs from its pin (change version and pins together).
+# No access to GitHub releases: commit the release's five scripts to one folder and set ARCH_TOOLS_VENDORED to it.
+# Jobs (both always run and pass quickly when the PR does not touch progress/, so both can be required checks; a
+# workflow-level paths: filter would leave a required check pending forever):
+#   progress-check        PRs that change docs/architecture/progress/**: progress_check.py --verify-runs --base; schema
+#                         errors fail the job, and so does run evidence (ci-run, acceptance-scenario) that the PR
+#                         adds unless the PR is the ingest bot's: opened by PROGRESS_BOT_LOGIN (the GitHub App,
+#                         <app-slug>[bot]) from the branch PROGRESS_BOT_BRANCH of this repository, with no merge
+#                         commit and every commit that changes progress.yaml named after that login (git names are
+#                         plain text: the bot-branch ruleset is what stops anyone else pushing there). Any PR that
+#                         removes or rewrites run evidence (append-only) or loosens freshness fails. Each counted
+#                         run is checked against the Actions API (this repository, the workflow file
+#                         PROGRESS_ACCEPTANCE_WORKFLOW_PATH, the result the evidence says, default branch and no tag
+#                         of that name, its commit on the branch's first-parent history, started on its date) and
+#                         the .feature at the run's commit must have the recorded hash; the newest run of a scenario
+#                         decides, and one that is not confirmed withholds works. A computed stage that differs from the claim (--strict)
+#                         is a warning only.
+#   owner-confirm-verify  PRs that add owner-confirm evidence: progress_confirm.py asks the API whether the PR has an
+#                         APPROVED review, at the head commit, by the step owner's login (owners: block of the
+#                         target branch's progress.yaml). Fails otherwise. Re-runs when a review is submitted.
+# The pipeline runs no AI. Read-only token; fork PRs work the same (nothing is written).
+# These checks only hold while a PR cannot edit them: CODEOWNERS on .github/, this workflow a required check
+# (references/progress.md, "Protect the checks").
+# Every untrusted value reaches run: through env, never through an expression inside the script.
+name: progress
+on:
+  pull_request:
+  pull_request_review:
+    types: [submitted, dismissed]
+permissions:
+  contents: read
+env:
+  ARCH_DIR: docs/architecture
+  ARCH_TOOLS: .architecture-check                    # where each job puts the verified tools
+  ARCH_CHECKER_VERSION: v2.1.0
+  ARCH_CHECKER_SHA256: 075e779ab25c46385e28e87f898ada1ef52d0fc2bf1c9e8f3089caaf000756ec    # filled by the release export; the release page lists them
+  ARCH_PROGRESS_CHECK_SHA256: 1db535724463975352d27fb8f3987a40b42eb1277b58ad9f7c7d436a50eae52e
+  ARCH_PROGRESS_INGEST_SHA256: f3704fa2bdc20637a37ec731968df0bfcd0e4bf95bbdad5041b3c69750f19bb5
+  ARCH_PROGRESS_REPORT_SHA256: ffd33105790b071efac3f125b52b898f7b7ed4b349c0909fad8ab371c838d80f
+  ARCH_PROGRESS_CONFIRM_SHA256: 5dca2b620e5ed9a7998431181e93e426b1e48136a660c0918ed83197626746f7
+  ARCH_TOOLS_VENDORED: ""                            # e.g. scripts/ (holding the five scripts) to skip the download
+  PROGRESS_ACCEPTANCE_WORKFLOW: acceptance           # the workflow that runs the scenarios (as in progress-bot.yml)
+  PROGRESS_ACCEPTANCE_WORKFLOW_PATH: .github/workflows/acceptance.yml   # its file (required by --verify-runs)
+  PROGRESS_BOT_LOGIN: ${{ vars.PROGRESS_BOT_LOGIN }}  # the bot GitHub App, <app-slug>[bot]; never github-actions[bot]
+  PROGRESS_BOT_BRANCH: progress-bot                  # as in progress-bot.yml
+jobs:
+  progress-check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}   # the PR's own commits, not GitHub's merge preview
+          fetch-depth: 0
+          persist-credentials: false
+      - &get-tools
+        name: Get the progress tools (pinned version and sha256)
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, sys, urllib.request
+          dst, src = os.environ["ARCH_TOOLS"], os.environ.get("ARCH_TOOLS_VENDORED", "")
+          base = ("https://github.com/opsta/opsta-ai-sdlc-architecture/releases/download/%s/"
+                  % os.environ["ARCH_CHECKER_VERSION"])
+          pins = {"architecture_check.py": "ARCH_CHECKER_SHA256", "progress_check.py": "ARCH_PROGRESS_CHECK_SHA256",
+                  "progress_ingest.py": "ARCH_PROGRESS_INGEST_SHA256", "progress_report.py": "ARCH_PROGRESS_REPORT_SHA256",
+                  "progress_confirm.py": "ARCH_PROGRESS_CONFIRM_SHA256"}
+          os.makedirs(dst, exist_ok=True)
+          for name, var in sorted(pins.items()):
+              data = (open(os.path.join(src, name), "rb").read() if src
+                      else urllib.request.urlopen(base + name, timeout=60).read())
+              got = hashlib.sha256(data).hexdigest()
+              if got != os.environ[var]:
+                  sys.exit("%s sha256 %s does not match %s (from %s)" % (name, got, var, src or base + name))
+              open(os.path.join(dst, name), "wb").write(data)
+          PY
+      - name: Check progress.yaml (schema errors and run evidence not from the bot block; claim differences warn)
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet "origin/$BASE_REF...HEAD" -- "$ARCH_DIR/progress"; then
+            echo "this PR does not change $ARCH_DIR/progress; nothing to check"
+            exit 0
+          fi
+          python3 "$ARCH_TOOLS/progress_check.py" --dir "$ARCH_DIR" --verify-runs --base "origin/$BASE_REF" \
+            --pr-author "$PR_AUTHOR" --pr-branch "$PR_BRANCH" --head-repo "$HEAD_REPO"
+          set +e
+          python3 "$ARCH_TOOLS/progress_check.py" --dir "$ARCH_DIR" --verify-runs --strict > "$RUNNER_TEMP/strict.txt"
+          code=$?
+          set -e
+          if [ "$code" -ne 0 ]; then
+            echo "::warning::a computed stage differs from the claimed stage (progress_check.py --strict)"
+            cat "$RUNNER_TEMP/strict.txt" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  owner-confirm-verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - *get-tools
+      - name: Verify owner-confirm evidence against the PR's reviews
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          SERVER_URL: ${{ github.server_url }}
+        run: |
+          python3 "$ARCH_TOOLS/progress_confirm.py" --dir "$ARCH_DIR" --base "origin/$BASE_REF" \
+            --repo "$REPO" --pr "$PR" --head-sha "$HEAD_SHA" --server-url "$SERVER_URL"

@@ -18,7 +18,9 @@ check   structure, the human-facing documents, and every relative link in the fo
         Human-facing documents: README.md has headings naming Brief, Actors and Glossary (or a glossary.md);
         service blueprints are required flows named flows/blueprint-<loop>.md (small: at least 1, full: at least 2),
         each a Mermaid block with `box` groups Frontstage, Backstage and Support and a status on every message
-        ([built], [PR ...], [planned], [unconfirmed] or [undecided]). Full profile also: README headings naming Scope and
+        ([built], [PR ...], [planned], [unconfirmed] or [undecided]). A message may open with a step id [J1.S3]: ids
+        are well-formed and unique across flows/blueprint-*.md; when <dir>/progress/progress.yaml exists, every
+        progress step id must be in a blueprint (error) and every blueprint id in progress.yaml (warning). Full profile also: README headings naming Scope and
         Quality scenarios (3-5 rows), and actors.md with the artefact table (artefact | created by | when | how
         they learn what to put in it) holding a row for every element label of the containers picture (the
         first line of each draw.io vertex value; free text and edge labels excepted). Things only a human can
@@ -43,6 +45,8 @@ than both the newest commit that touched any of its files and the confirm time. 
 time of the commit that last changed the entry's `confirmed` line (git blame), not the calendar date, so a covers
 commit made after a confirm on the same day is still caught. An uncommitted `confirmed` line counts only with
 --worktree. All times are committer times.
+
+Files under <dir>/progress/ (the optional progress module) never count as a covers change and are never diagrams.
 
 Ignore rules (per diagram, optional): a covers change counts only when the changed file is not matched by the
 entry's `ignore` globs and, for a .json, .yaml or .yml file when the entry has `ignore_keys`, the parsed document
@@ -78,7 +82,7 @@ import sys
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 
 KEYS = ("id", "file", "required", "question", "readers", "covers", "ignore", "ignore_keys", "confirmed")
 REQUIRED_KEYS = ("id", "file", "required", "question", "readers", "covers")   # ignore, ignore_keys, confirmed optional
@@ -96,6 +100,7 @@ ARCH_DIR = "docs/architecture"   # where the folder lives, in every repository
 ROOT_DIR = "architecture"        # the old place at the repository root, not allowed
 SAFE_PATH = re.compile(r"^[A-Za-z0-9._/-]{1,200}$")
 SHORT_LIVED = ("drafts", "archive")
+PROGRESS_DIR = "progress"   # the optional progress module: never a diagram, never a covers change
 MARK = "<!-- opsta-ai-sdlc-architecture:stale -->"
 
 
@@ -722,6 +727,93 @@ def mermaid_blocks(text):
     return blocks
 
 
+STEP_ID = re.compile(r"^J[1-9]\d{0,2}\.S[1-9]\d{0,3}$")
+OPEN_LABEL = re.compile(r"^\[([^\[\]\s]{1,40})\]")
+ANY_STEP_ID = re.compile(r"\[(J[1-9]\d{0,2}\.S[1-9]\d{0,3})\]")
+
+
+def blueprint_step_ids(text):
+    """Step ids of one blueprint: ([(line, id)], [(line, problem)]). An id opens the message text of a Mermaid
+    message, e.g. `Dev->>App: [J1.S3] asks for a deploy [built]`. A bracket label that opens the message, is not a
+    status and holds a digit is a malformed id; an id later in the text is misplaced."""
+    ids, bad = [], []
+    for block in mermaid_blocks(text):
+        if not any(l.strip() == "sequenceDiagram" for _, l in block):
+            continue
+        for n, l in block:
+            if l.strip().startswith("%%"):
+                continue
+            m = ARROW.match(l)
+            if not m:
+                continue
+            msg = l[m.end():].strip()
+            lab = OPEN_LABEL.match(msg)
+            rest = msg
+            if lab and not STATUS.fullmatch(lab.group(0)):
+                tok = lab.group(1)
+                if STEP_ID.match(tok):
+                    ids.append((n, tok))
+                    rest = msg[lab.end():]
+                elif re.search(r"\d", tok):
+                    bad.append((n, "malformed step id [%s] (write J<journey>.S<step>, e.g. [J1.S3])" % tok))
+            for x in ANY_STEP_ID.finditer(rest):
+                bad.append((n, "step id [%s] must open the message text (Actor->>Actor: [%s] ...)" % (
+                    x.group(1), x.group(1))))
+    return ids, bad
+
+
+def progress_step_ids(base):
+    """(ids, error) of <base>/progress/progress.yaml: ids is None when the file does not exist."""
+    path = os.path.join(base, PROGRESS_DIR, "progress.yaml")
+    if not os.path.lexists(path):
+        return None, None
+    try:
+        doc = parse_structured(path, read_file(path, FILE_MAX))
+    except FileRefused as e:
+        return [], "%s" % e
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        return [], "cannot be read (%s); run scripts/progress_check.py" % e
+    doc = doc[0] if doc else None
+    out = []
+    for j in (doc.get("journeys") if isinstance(doc, dict) else None) or []:
+        for s in (j.get("steps") if isinstance(j, dict) else None) or []:
+            if isinstance(s, dict) and isinstance(s.get("id"), str):
+                out.append(s["id"])
+    return out, None
+
+
+def step_id_problems(base, adir):
+    """(errors, warnings) for step ids across flows/blueprint-*.md, and against progress/progress.yaml."""
+    errors, warnings, where = [], [], {}
+    flows = os.path.join(base, "flows")
+    names = sorted(f for f in os.listdir(flows) if BLUEPRINT_RE.match("flows/" + f)) if os.path.isdir(flows) else []
+    for f in names:
+        rel = "%s/flows/%s" % (adir, f)
+        text = read_text(os.path.join(flows, f))
+        if text is None:
+            continue
+        ids, bad = blueprint_step_ids(text)
+        errors.extend("%s line %d: %s" % (rel, n, why) for n, why in bad)
+        for n, sid in ids:
+            if sid in where:
+                errors.append("%s line %d: duplicate step id %s (also %s)" % (rel, n, sid, where[sid]))
+            else:
+                where[sid] = "%s line %d" % (rel, n)
+    tracked, problem = progress_step_ids(base)
+    prel = "%s/%s/progress.yaml" % (adir, PROGRESS_DIR)
+    if problem:
+        errors.append("%s %s" % (prel, problem))
+    elif tracked is not None:
+        for sid in sorted(set(tracked)):
+            if sid not in where:
+                errors.append("%s: progress step %s is in no blueprint (put [%s] at the start of its message in "
+                              "flows/blueprint-<loop>.md)" % (prel, sid, sid))
+        for sid in sorted(set(where) - set(tracked)):
+            warnings.append("%s: step id %s is not tracked in %s (add the step, or drop the id)" % (
+                where[sid], sid, prel))
+    return errors, warnings
+
+
 def blueprint_problems(path, rel):
     """(errors, warnings) for one service blueprint file."""
     text = read_text(path)
@@ -996,7 +1088,7 @@ def drawio_texts(path):
 
 def code_warnings(base, adir):
     """One warning per (file, code) for code-like ids with no definition row anywhere they may be defined."""
-    files = sorted(f for f in walk_files(base, None) if f.split("/")[0] not in SHORT_LIVED
+    files = sorted(f for f in walk_files(base, None) if f.split("/")[0] not in SHORT_LIVED + (PROGRESS_DIR,)
                    and (f.endswith(".md") or f.endswith(".drawio.svg") or f.endswith(".drawio")))
     glossary = set()
     readme = read_text(os.path.join(base, "README.md")) or ""
@@ -1108,6 +1200,9 @@ def cmd_check(root, adir):
             if not safe_rel(f):
                 errors.append("%s: file %r must be a plain path inside %s/" % (where, f, adir))
                 continue
+            if f.split("/")[0] == PROGRESS_DIR:
+                errors.append("%s: %s is in %s/, which holds the progress module, not diagrams" % (
+                    where, f, PROGRESS_DIR))
             if f.split("/")[0] in SHORT_LIVED:
                 errors.append("%s: %s is in %s/, which holds short-lived diagrams; move it out to list it" % (
                     where, f, f.split("/")[0]))
@@ -1178,6 +1273,9 @@ def cmd_check(root, adir):
         errors.append("missing %s/decisions/ with at least one decision file" % adir)
 
     e2, w2 = human_doc_problems(base, adir, profile, ids)
+    errors.extend(e2)
+    warnings.extend(w2)
+    e2, w2 = step_id_problems(base, adir)
     errors.extend(e2)
     warnings.extend(w2)
 
@@ -1637,9 +1735,12 @@ def counts(root, e, path, before, after):
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
-def last_counted_commit(root, e, rev=None):
-    """(unix time, day) of the newest commit whose change under covers counts (ignore rules applied), or None."""
+def last_counted_commit(root, e, rev=None, adir=None):
+    """(unix time, day) of the newest commit whose change under covers counts (ignore rules applied), or None.
+    Files under <adir>/progress/ never count."""
     specs = cover_specs(e) + [":(exclude,glob)" + g for g in ignore_globs(e)]
+    if adir:
+        specs.append(":(exclude,literal)%s/%s" % (adir, PROGRESS_DIR))
     if not ignore_keys(e):
         return last_commit(root, specs, rev)
     out = git(root, "log", "--format=%H %ct %cs", *([rev] if rev else []), "--", *specs)
@@ -1697,7 +1798,7 @@ def stale_entries(root, adir, items, rev=None, worktree=None):
     for i, (_, e) in enumerate(items):
         if not isinstance(e.get("covers"), list) or not e.get("covers") or not isinstance(e.get("id"), str):
             continue
-        cov = last_counted_commit(root, e, rev)
+        cov = last_counted_commit(root, e, rev, adir)
         globs = [g for g in e["covers"] if isinstance(g, str)]
         if worktree and any(matches(p, globs) and worktree_counts(root, e, p)
                             for p in worktree if not p.startswith(adir + "/")):

@@ -1,0 +1,180 @@
+# opsta-ai-sdlc-architecture progress module, bot jobs for GitHub Actions. Copy to
+# .github/workflows/progress-bot.yml and .github/progress-bot-pr.sh. Tools are fetched and verified as in
+# github-progress.yml (same version and pins).
+# Jobs (each writes through ONE bot PR from its own branch, opened once and updated after; every run starts the
+# branch over from the default branch with one fresh commit):
+#   progress-ingest   (branch PROGRESS_BOT_BRANCH) after the project's acceptance workflow (workflow_run; set its
+#                     name below) finishes on the
+#                     default branch from a push, a schedule or a manual run: downloads its results artifact
+#                     (PROGRESS_RESULTS_ARTIFACT: JUnit XML and/or cucumber JSON), hashes the .feature files as they
+#                     were at the commit that ran, and appends acceptance-scenario evidence (progress_ingest.py).
+#                     Runs of pull requests, forks and other branches are never ingested.
+#   progress-report   (branch PROGRESS_REPORT_BRANCH) nightly: progress_report.py --verify-runs writes progress.md,
+#                     progress.json and
+#                     history/YYYY-MM-DD.json; a run the Actions API does not confirm does not count.
+# The bot is a dedicated GitHub App, never GITHUB_TOKEN (github-actions[bot]): anyone with write access can push a
+# workflow that runs as github-actions[bot]. The App's key is a secret of the environment "progress-bot", whose
+# deployment branches are the default branch only, so a workflow on any other branch cannot read it; the bot
+# branches' ruleset lets only that App create, update or delete them; progress.yml accepts run evidence only from
+# a PR opened by vars.PROGRESS_BOT_LOGIN (<app-slug>[bot]) whose every commit to progress.yaml the App authored.
+# Setup (references/progress.md, "Protect the checks"): create the App (repository permissions Contents and Pull
+# requests: write, nothing else), install it on this repository only, set the repository variables
+# PROGRESS_APP_CLIENT_ID and PROGRESS_BOT_LOGIN (<app-slug>[bot]) and the environment secret
+# PROGRESS_APP_PRIVATE_KEY. Keep Settings, Actions, General, "Allow GitHub Actions to create and approve pull
+# requests" OFF: on, GITHUB_TOKEN can approve PRs. The App's reviews never count as an owner-confirm (that needs
+# the step owner's login), and the App is never a code owner. A PR the App opens starts the PR checks as usual.
+# GITHUB_TOKEN here is read-only (download the results, read the Actions API); these jobs never run for a PR.
+# The pipeline runs no AI. Every untrusted value reaches run: through env, never through an expression.
+name: progress-bot
+on:
+  workflow_run:
+    workflows: ["acceptance"]            # the name of the project's workflow that runs the acceptance scenarios
+    types: [completed]
+  schedule:
+    - cron: "41 19 * * *"                # nightly report
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: progress-bot
+  cancel-in-progress: false
+env:
+  ARCH_DIR: docs/architecture
+  ARCH_TOOLS: .architecture-check
+  ARCH_CHECKER_VERSION: v2.1.0
+  ARCH_CHECKER_SHA256: 075e779ab25c46385e28e87f898ada1ef52d0fc2bf1c9e8f3089caaf000756ec
+  ARCH_PROGRESS_CHECK_SHA256: 1db535724463975352d27fb8f3987a40b42eb1277b58ad9f7c7d436a50eae52e
+  ARCH_PROGRESS_INGEST_SHA256: f3704fa2bdc20637a37ec731968df0bfcd0e4bf95bbdad5041b3c69750f19bb5
+  ARCH_PROGRESS_REPORT_SHA256: ffd33105790b071efac3f125b52b898f7b7ed4b349c0909fad8ab371c838d80f
+  ARCH_PROGRESS_CONFIRM_SHA256: 5dca2b620e5ed9a7998431181e93e426b1e48136a660c0918ed83197626746f7
+  ARCH_TOOLS_VENDORED: ""
+  PROGRESS_RESULTS_ARTIFACT: acceptance-results
+  PROGRESS_BOT_BRANCH: progress-bot          # run evidence (progress-ingest)
+  PROGRESS_REPORT_BRANCH: progress-report    # the nightly report (progress-report)
+  PROGRESS_ACCEPTANCE_WORKFLOW: acceptance   # the same name as workflows: above
+  PROGRESS_ACCEPTANCE_WORKFLOW_PATH: .github/workflows/acceptance.yml   # and its file: --verify-runs checks it
+  PROGRESS_BOT_LOGIN: ${{ vars.PROGRESS_BOT_LOGIN }}                   # <app-slug>[bot], as in progress.yml
+jobs:
+  progress-ingest:
+    # the path is PROGRESS_ACCEPTANCE_WORKFLOW_PATH (a job's if: cannot read env): only that workflow FILE's runs,
+    # not another workflow that copies its name
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch &&
+      github.event.workflow_run.path == '.github/workflows/acceptance.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      contains(fromJSON('["push", "schedule", "workflow_dispatch"]'), github.event.workflow_run.event) &&
+      contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    environment: progress-bot              # deployment branches: the default branch only; holds the App's key
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+      - &app-token
+        name: The bot's token (the GitHub App's, contents and pull-requests only)
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.PROGRESS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PROGRESS_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - &bot-is-configured
+        name: The App is the configured bot
+        env:
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          [ -n "$PROGRESS_BOT_LOGIN" ] && [ "${APP_SLUG}[bot]" = "$PROGRESS_BOT_LOGIN" ] || {
+            echo "vars.PROGRESS_BOT_LOGIN ('$PROGRESS_BOT_LOGIN') must be '${APP_SLUG}[bot]'"; exit 1; }
+      - &get-tools
+        name: Get the progress tools (pinned version and sha256)
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, sys, urllib.request
+          dst, src = os.environ["ARCH_TOOLS"], os.environ.get("ARCH_TOOLS_VENDORED", "")
+          base = ("https://github.com/opsta/opsta-ai-sdlc-architecture/releases/download/%s/"
+                  % os.environ["ARCH_CHECKER_VERSION"])
+          pins = {"architecture_check.py": "ARCH_CHECKER_SHA256", "progress_check.py": "ARCH_PROGRESS_CHECK_SHA256",
+                  "progress_ingest.py": "ARCH_PROGRESS_INGEST_SHA256", "progress_report.py": "ARCH_PROGRESS_REPORT_SHA256",
+                  "progress_confirm.py": "ARCH_PROGRESS_CONFIRM_SHA256"}
+          os.makedirs(dst, exist_ok=True)
+          for name, var in sorted(pins.items()):
+              data = (open(os.path.join(src, name), "rb").read() if src
+                      else urllib.request.urlopen(base + name, timeout=60).read())
+              got = hashlib.sha256(data).hexdigest()
+              if got != os.environ[var]:
+                  sys.exit("%s sha256 %s does not match %s (from %s)" % (name, got, var, src or base + name))
+              open(os.path.join(dst, name), "wb").write(data)
+          PY
+      - name: The run is the acceptance workflow on the default BRANCH (not a tag of that name)
+        env:
+          RUN_PATH: ${{ github.event.workflow_run.path }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RAN_SHA: ${{ github.event.workflow_run.head_sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          [ "${RUN_PATH%%@*}" = "$PROGRESS_ACCEPTANCE_WORKFLOW_PATH" ] || { echo "run of $RUN_PATH, not $PROGRESS_ACCEPTANCE_WORKFLOW_PATH"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/$HEAD_BRANCH" >/dev/null; then
+            echo "a tag named $HEAD_BRANCH exists: the run may be of that tag; not ingested"; exit 1
+          fi
+          git rev-list --first-parent "origin/$DEFAULT_BRANCH" | grep -x "$RAN_SHA" >/dev/null || {   # no -q: pipefail
+            echo "$RAN_SHA is not on the first-parent history of $DEFAULT_BRANCH; not ingested"; exit 1; }
+      - name: Download the acceptance results and the scenarios as they ran
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RAN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/results" "$RUNNER_TEMP/ran"
+          gh run download "$RUN_ID" --repo "$REPO" --name "$PROGRESS_RESULTS_ARTIFACT" --dir "$RUNNER_TEMP/results"
+          git archive --format=tar "$RAN_SHA" -- "$ARCH_DIR/progress/scenarios" | tar -x -C "$RUNNER_TEMP/ran"
+      - name: Append the evidence through the bot PR
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          PROGRESS_RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_DATE: ${{ github.event.workflow_run.run_started_at }}
+          PROGRESS_BOT_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          cp .github/progress-bot-pr.sh "$RUNNER_TEMP/bot.sh"   # it switches branches: run a copy
+          bash "$RUNNER_TEMP/bot.sh" github "progress: acceptance evidence" -- \
+            python3 "$ARCH_TOOLS/progress_ingest.py" --dir "$ARCH_DIR" --write --results "$RUNNER_TEMP/results" \
+            --scenarios "$RUNNER_TEMP/ran/$ARCH_DIR/progress/scenarios" --date "${RUN_DATE%%T*}"
+
+  progress-report:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: progress-bot              # deployment branches: the default branch only; holds the App's key
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+      - *app-token
+      - *bot-is-configured
+      - *get-tools
+      - name: Write progress.md, progress.json and today's history through the bot PR
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_READ_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          PROGRESS_BOT_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          cp .github/progress-bot-pr.sh "$RUNNER_TEMP/bot.sh"   # it switches branches: run a copy
+          PROGRESS_BOT_BRANCH="$PROGRESS_REPORT_BRANCH" bash "$RUNNER_TEMP/bot.sh" github "progress: nightly report" -- \
+            env GH_TOKEN="$GH_READ_TOKEN" \
+            python3 "$ARCH_TOOLS/progress_report.py" --dir "$ARCH_DIR" --history "$ARCH_DIR/progress/history" \
+            --verify-runs

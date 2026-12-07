@@ -46,7 +46,9 @@ the agent's own skills folder).
 [`skills/opsta-ai-sdlc-architecture/adapters/ci/`](skills/opsta-ai-sdlc-architecture/adapters/ci/README.md):
 GitHub Actions and GitLab CI jobs that download the checker from this repository's release, pinned by version and
 sha256: a blocking structure check, a stale-diagram comment that warns or blocks per project
-(`ARCH_STALE_MODE`), before/after renders of changed diagrams, and a scheduled report. The pipeline runs no AI.
+(`ARCH_STALE_MODE`), before/after renders of changed diagrams, and a scheduled report; for the optional progress
+module, a progress check, an owner-confirm verifier, and bot PRs that add acceptance evidence and the nightly
+report. The pipeline runs no AI.
 
 ## Checker
 
@@ -58,9 +60,10 @@ python3 skills/opsta-ai-sdlc-architecture/scripts/architecture_check.py report
 
 ## Releases
 
-Each release is a GitHub Release `v<version>` (the checker's `__version__`) with `architecture_check.py` attached
-as a release asset and its sha256 in the release notes. The CI adapters download that asset, so a tag without the
-asset breaks them; the pins in `adapters/ci/` always name the release they ship in.
+Each release is a GitHub Release `v<version>` (the checker's `__version__`) with `architecture_check.py`,
+`progress_check.py`, `progress_ingest.py`, `progress_report.py` and `progress_confirm.py` attached as release
+assets and their sha256 in the release notes. The CI adapters download those assets, so a tag without them breaks
+them; the pins in `adapters/ci/` always name the release they ship in.
 
 ## License
 

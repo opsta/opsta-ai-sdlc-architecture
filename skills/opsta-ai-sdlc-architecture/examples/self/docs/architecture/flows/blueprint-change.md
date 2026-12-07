@@ -1,4 +1,4 @@
-# Blueprint: everyday change (a pull request that changes covered code)
+# Blueprint: everyday change (journey J2, a pull request that changes covered code)
 
 - Starts when a developer asks the AI agent to change code in files a diagram covers (`covers`).
 - Backstage, the skill's hooks remind the agent to update the picture in the same pull request; if it does not,
@@ -9,8 +9,9 @@
 Files or keys that never change a picture (a service's memory limit, for example) are listed in that picture's
 `ignore` or `ignore_keys`, so they do not make it stale.
 
-Status of each step: `[built]` = shipped in the released skill; `[unconfirmed]` = shipped, but not yet seen
-working in a real project's CI.
+Tracked steps open with their id (`[J2.S1]`, never renumbered; see
+[progress/progress.yaml](../progress/progress.yaml)). Status of each step: `[built]` = shipped in the released
+skill; `[unconfirmed]` = shipped, but not yet seen working in a real project's CI.
 
 ```mermaid
 sequenceDiagram
@@ -28,9 +29,9 @@ sequenceDiagram
         participant R as draw.io CLI image
     end
 
-    Dev->>AI: asks for a change [built]
-    AI->>Repo: changes code under covers [built]
-    Hook-->>AI: reminds once per diagram per session, after the edit and at the end [built]
+    Dev->>AI: [J2.S1] asks for a change [built]
+    AI->>Repo: [J2.S2] changes code under covers [built]
+    Hook-->>AI: [J2.S3] reminds once per diagram per session, after the edit and at the end [built]
     alt the agent updates the picture in the same pull request
         AI->>Repo: edits the .drawio.svg or flow, renders it and looks at it [built]
         Repo->>CI: pull request opened or updated [built]
@@ -38,7 +39,7 @@ sequenceDiagram
         CI->>R: renders before and after PNGs of the changed pictures [unconfirmed]
     else the picture is not updated
         Repo->>CI: pull request opened or updated [built]
-        CI-->>Repo: comment that the architecture changed, with the diagram ids [unconfirmed]
+        CI-->>Repo: [J2.S4] comment that the architecture changed, with the diagram ids [unconfirmed]
         alt ARCH_STALE_MODE=warn (default)
             CI-->>Repo: job passes, merge allowed [unconfirmed]
         else ARCH_STALE_MODE=block
@@ -46,7 +47,7 @@ sequenceDiagram
         end
         Dev->>AI: asks it to update the picture in the harness [built]
     end
-    Dev->>Repo: reviews the pictures, or confirms an unchanged one (confirmed) [built]
+    Dev->>Repo: [J2.S5] reviews the pictures, or confirms an unchanged one (confirmed) [built]
     Note over Dev,Repo: Decisions 0001, 0005 and 0006 in decisions/README.md
-    Dev->>Repo: merges [built]
+    Dev->>Repo: [J2.S6] merges [built]
 ```

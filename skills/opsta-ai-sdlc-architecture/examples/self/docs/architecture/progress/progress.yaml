@@ -1,0 +1,199 @@
+# Progress of the skill's own blueprints (progress module, schema progress/v1; references/progress.md).
+# Dogfood (owner requirement, release criterion for v2.1.0): the skill tracks its own development with the module it ships.
+# Humans write: title, owner, hill, note and the .feature files. CI writes run evidence through a release PR.
+# Build evidence (pr entries) is the public release commit that ships the step (this repository's history is not
+# public); it has no reviewed_by until the owner checks it, so those steps show "built (unreviewed)".
+# The AI drafted this file: every hill is draft: true until the owner sets it; it never claims works or in-use.
+schema: progress/v1
+product: "opsta-ai-sdlc-architecture"
+freshness_days: 14
+owners:
+  # PLACEHOLDER login: underscores are not valid in GitHub logins, so no real account can approve as it, and
+  # progress_check.py warns about it. The role `maintainer` stays; a public project (this one, once exported)
+  # sets the maintainer's real GitHub login here before owner-confirm is used, then deletes this comment.
+  maintainer: {github: placeholder_maintainer}
+journeys:
+  - id: J1
+    title: "A team adopts the skill"
+    drawio: drafts/blueprint-adopt.drawio.svg
+    steps:
+      - id: J1.S1
+        title: "installs the skill"
+        blueprint: flows/blueprint-adopt.md
+        owner: maintainer
+        stage: built
+        hill: {side: uphill, draft: true}
+        note: "shipped since v1.0.0"
+        evidence:
+          - type: pr
+            url: https://github.com/opsta/opsta-ai-sdlc-architecture/commit/a2781fa5ab9797e7351141311799d51fc69395be
+            date: 2026-11-29
+            merged: true
+      - id: J1.S2
+        title: "the agent copies templates/ into the repository"
+        blueprint: flows/blueprint-adopt.md
+        owner: maintainer
+        stage: built
+        hill: {side: uphill, draft: true}
+        evidence:
+          - type: pr
+            url: https://github.com/opsta/opsta-ai-sdlc-architecture/commit/a2781fa5ab9797e7351141311799d51fc69395be
+            date: 2026-11-29
+            merged: true
+          - type: acceptance-scenario
+            url: "local:2026-11-30"
+            date: 2026-11-30
+            result: pass
+            scenario: AS-ADOPT-001
+            scenario_sha256: a2e5d7654e83c44786ed8b940febca67005c874d5618c735866cf7eb0e0bd9d2
+      - id: J1.S3
+        title: "fills the required set and looks at every picture"
+        blueprint: flows/blueprint-adopt.md
+        owner: maintainer
+        stage: built
+        hill: {side: uphill, draft: true}
+        evidence:
+          - type: pr
+            url: https://github.com/opsta/opsta-ai-sdlc-architecture/commit/a2781fa5ab9797e7351141311799d51fc69395be
+            date: 2026-11-29
+            merged: true
+          - type: acceptance-scenario
+            url: "local:2026-11-30"
+            date: 2026-11-30
+            result: pass
+            scenario: AS-ADOPT-001
+            scenario_sha256: a2e5d7654e83c44786ed8b940febca67005c874d5618c735866cf7eb0e0bd9d2
+      - id: J1.S4
+        title: "the checker reports 0 errors"
+        blueprint: flows/blueprint-adopt.md
+        owner: maintainer
+        stage: built
+        hill: {side: uphill, draft: true}
+        evidence:
+          - type: pr
+            url: https://github.com/opsta/opsta-ai-sdlc-architecture/commit/a2781fa5ab9797e7351141311799d51fc69395be
+            date: 2026-11-29
+            merged: true
+          - type: acceptance-scenario
+            url: "local:2026-11-30"
+            date: 2026-11-30
+            result: pass
+            scenario: AS-ADOPT-001
+            scenario_sha256: a2e5d7654e83c44786ed8b940febca67005c874d5618c735866cf7eb0e0bd9d2
+      - id: J1.S5
+        title: "sets up progress/: owners, tracked steps, a scenario the team owns"
+        blueprint: flows/blueprint-adopt.md
+        owner: maintainer
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        note: "built for v2.1.0; its build evidence is the public v2.1.0 commit, added once that is published"
+        evidence:
+          - type: acceptance-scenario
+            url: "local:2026-11-30"
+            date: 2026-11-30
+            result: pass
+            scenario: AS-ADOPT-001
+            scenario_sha256: a2e5d7654e83c44786ed8b940febca67005c874d5618c735866cf7eb0e0bd9d2
+      - id: J1.S6
+        title: "CI runs the acceptance scenario and turns its result into evidence"
+        blueprint: flows/blueprint-adopt.md
+        owner: maintainer
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        note: "built for v2.1.0; its build evidence is the public v2.1.0 commit, added once that is published"
+        evidence:
+          - type: acceptance-scenario
+            url: "local:2026-11-30"
+            date: 2026-11-30
+            result: pass
+            scenario: AS-ADOPT-001
+            scenario_sha256: a2e5d7654e83c44786ed8b940febca67005c874d5618c735866cf7eb0e0bd9d2
+      - id: J1.S7
+        title: "CI writes the overlay coloured by the computed stage"
+        blueprint: flows/blueprint-adopt.md
+        owner: maintainer
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        note: "built for v2.1.0; its build evidence is the public v2.1.0 commit, added once that is published"
+        evidence:
+          - type: acceptance-scenario
+            url: "local:2026-11-30"
+            date: 2026-11-30
+            result: pass
+            scenario: AS-ADOPT-001
+            scenario_sha256: a2e5d7654e83c44786ed8b940febca67005c874d5618c735866cf7eb0e0bd9d2
+      - id: J1.S8
+        title: "releases with the overlay attached"
+        blueprint: flows/blueprint-adopt.md
+        owner: maintainer
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        note: "the release step attaches overlay-adopt.png; not built yet"
+        evidence: []
+  - id: J2
+    title: "Everyday change"
+    steps:
+      - id: J2.S1
+        title: "asks for a change"
+        blueprint: flows/blueprint-change.md
+        owner: maintainer
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        note: "a human action: no commit implements it, so there is no build evidence; the owner decides"
+        evidence: []
+      - id: J2.S2
+        title: "changes code under covers"
+        blueprint: flows/blueprint-change.md
+        owner: maintainer
+        stage: built
+        hill: {side: uphill, draft: true}
+        note: "shipped since v1.0.0; no acceptance scenario yet"
+        evidence:
+          - type: pr
+            url: https://github.com/opsta/opsta-ai-sdlc-architecture/commit/a2781fa5ab9797e7351141311799d51fc69395be
+            date: 2026-11-29
+            merged: true
+      - id: J2.S3
+        title: "hooks remind the agent to update the picture"
+        blueprint: flows/blueprint-change.md
+        owner: maintainer
+        stage: built
+        hill: {side: uphill, draft: true}
+        note: "shipped since v1.0.0; no acceptance scenario yet"
+        evidence:
+          - type: pr
+            url: https://github.com/opsta/opsta-ai-sdlc-architecture/commit/a2781fa5ab9797e7351141311799d51fc69395be
+            date: 2026-11-29
+            merged: true
+      - id: J2.S4
+        title: "CI comments that the architecture changed"
+        blueprint: flows/blueprint-change.md
+        owner: maintainer
+        stage: built
+        hill: {side: uphill, draft: true}
+        note: "shipped since v1.0.0; no acceptance scenario yet"
+        evidence:
+          - type: pr
+            url: https://github.com/opsta/opsta-ai-sdlc-architecture/commit/a2781fa5ab9797e7351141311799d51fc69395be
+            date: 2026-11-29
+            merged: true
+      - id: J2.S5
+        title: "reviews the pictures or confirms an unchanged one"
+        blueprint: flows/blueprint-change.md
+        owner: maintainer
+        stage: built
+        hill: {side: uphill, draft: true}
+        note: "shipped since v1.0.0; no acceptance scenario yet"
+        evidence:
+          - type: pr
+            url: https://github.com/opsta/opsta-ai-sdlc-architecture/commit/a2781fa5ab9797e7351141311799d51fc69395be
+            date: 2026-11-29
+            merged: true
+      - id: J2.S6
+        title: "merges"
+        blueprint: flows/blueprint-change.md
+        owner: maintainer
+        stage: not-started
+        hill: {side: uphill, draft: true}
+        note: "a human action: no commit implements it, so there is no build evidence; the owner decides"
+        evidence: []
