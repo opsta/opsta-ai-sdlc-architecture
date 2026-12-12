@@ -82,7 +82,7 @@ import sys
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-__version__ = "2.1.1"
+__version__ = "2.1.2"
 
 KEYS = ("id", "file", "required", "question", "readers", "covers", "ignore", "ignore_keys", "confirmed")
 REQUIRED_KEYS = ("id", "file", "required", "question", "readers", "covers")   # ignore, ignore_keys, confirmed optional

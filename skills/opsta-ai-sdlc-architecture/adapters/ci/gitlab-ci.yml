@@ -8,7 +8,8 @@
 #                         ARCH_STALE_MODE decides what it does: warn (default) notes and passes, block notes and
 #                         fails the job, which blocks the merge with "Pipelines must succeed". Posting the note
 #                         needs a masked CI/CD variable ARCH_BOT_TOKEN (project access token, scope api, role
-#                         Reporter or higher). Without it the body is in the log.
+#                         Reporter or higher). Without it the body is in the log. A check that could not run
+#                         (exit 2: bad base ref, crash) fails the job in both modes and leaves the note as it was.
 #   architecture-render-collect / architecture-render
 #                         MRs that change a .drawio.svg: before/after PNGs with the draw.io CLI image pinned by
 #                         digest (job artifacts). Copy architecture-render.sh to ARCH_RENDER_SCRIPT.
@@ -16,8 +17,8 @@
 # The pipeline runs no AI: diagrams are updated in the developer's harness and reviewed in the MR.
 variables:
   ARCH_CHECKER: .architecture-check/architecture_check.py   # where each job puts the verified checker
-  ARCH_CHECKER_VERSION: v2.1.1
-  ARCH_CHECKER_SHA256: b5de7547ae0389f6177b790166cb9d2bd4389d0641b4438844f6f7179daeca59          # filled by the release export; the release page lists it
+  ARCH_CHECKER_VERSION: v2.1.2
+  ARCH_CHECKER_SHA256: 69e2e1f37c7eacbbe20dcdfa389181d90249f151cbb6173c311a8a535f361c71          # filled by the release export; the release page lists it
   ARCH_CHECKER_VENDORED: ""                                # e.g. scripts/architecture_check.py to skip the download
   ARCH_DIR: docs/architecture
   # Full Debian image: git and bash are in it, so no job installs packages. Update tag and digest together.
@@ -43,6 +44,7 @@ variables:
       PY
 
 architecture-check:
+  timeout: 5 minutes
   extends: .architecture-get-checker
   image: $ARCH_PYTHON_IMAGE
   rules:
@@ -51,6 +53,7 @@ architecture-check:
     - python3 "$ARCH_CHECKER" check
 
 architecture-stale:
+  timeout: 5 minutes
   extends: .architecture-get-checker
   image: $ARCH_PYTHON_IMAGE
   variables:
@@ -62,7 +65,7 @@ architecture-stale:
     - set +e; python3 "$ARCH_CHECKER" stale --base FETCH_HEAD --mode "$ARCH_STALE_MODE" > stale.md; code=$?; set -e
     - cat stale.md
     - |
-      if [ -n "${ARCH_BOT_TOKEN:-}" ]; then
+      if [ -n "${ARCH_BOT_TOKEN:-}" ] && [ "$code" -le 1 ]; then
         python3 - <<'PY'
       import json, os, urllib.request
       api = "%s/projects/%s/merge_requests/%s/notes" % (os.environ["CI_API_V4_URL"], os.environ["CI_PROJECT_ID"],
@@ -81,12 +84,13 @@ architecture-stale:
       fi
     - |
       case "$ARCH_STALE_MODE" in
-        warn) [ "$code" -le 1 ] || echo "stale check could not run (exit $code)"; exit 0 ;;
+        warn) [ "$code" -le 1 ] || { echo "stale check could not run (exit $code)"; exit "$code"; }; exit 0 ;;
         block) exit "$code" ;;
         *) echo "ARCH_STALE_MODE must be warn or block"; exit 2 ;;
       esac
 
 architecture-render-collect:
+  timeout: 5 minutes
   image: $ARCH_PYTHON_IMAGE
   allow_failure: true
   variables:
@@ -102,6 +106,7 @@ architecture-render-collect:
     expire_in: 14 days
 
 architecture-render:
+  timeout: 10 minutes
   image:
     name: $ARCH_DRAWIO_IMAGE
     entrypoint: [""]
@@ -121,6 +126,7 @@ architecture-render:
     expire_in: 14 days
 
 architecture-report:
+  timeout: 10 minutes
   extends: .architecture-get-checker
   image: $ARCH_PYTHON_IMAGE
   allow_failure: true

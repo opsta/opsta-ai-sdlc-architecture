@@ -6,7 +6,8 @@
 #   check   structure of docs/architecture/ (blocking: make it a required status check)
 #   stale   PR mode: one PR comment listing diagrams whose covers changed (ignore rules applied). The repository
 #           variable ARCH_STALE_MODE decides what it does: warn (default) comments and passes, block comments and
-#           fails the job (make it a required status check to block the merge).
+#           fails the job (make it a required status check to block the merge). A check that could not run
+#           (exit 2: bad base ref, crash) fails the job in both modes and leaves the PR comment as it was.
 #   render  PRs that change a .drawio.svg: before/after PNGs with the draw.io CLI (no network), as a workflow
 #           artifact linked in the job summary.
 #   report  weekly: every stale diagram in the job summary (never blocks)
@@ -22,8 +23,8 @@ permissions:
   contents: read
 env:
   CHECKER: .architecture-check/architecture_check.py      # where each job puts the verified checker
-  ARCH_CHECKER_VERSION: v2.1.1
-  ARCH_CHECKER_SHA256: b5de7547ae0389f6177b790166cb9d2bd4389d0641b4438844f6f7179daeca59        # filled by the release export; the release page lists it
+  ARCH_CHECKER_VERSION: v2.1.2
+  ARCH_CHECKER_SHA256: 69e2e1f37c7eacbbe20dcdfa389181d90249f151cbb6173c311a8a535f361c71        # filled by the release export; the release page lists it
   ARCH_CHECKER_VENDORED: ""                              # e.g. scripts/architecture_check.py to skip the download
   ARCH_STALE_MODE: ${{ vars.ARCH_STALE_MODE || 'warn' }}  # warn | block, set as a repository variable
   DRAWIO_IMAGE: docker.io/rlespinasse/drawio-desktop-headless:v1.79.0@sha256:3c02964bd4e1826d31676573800457fe294dbd5ca247f67cf5eaae81426f498b
@@ -31,6 +32,7 @@ jobs:
   check:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,6 +58,7 @@ jobs:
   stale:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: write
@@ -83,7 +86,14 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          CODE: ${{ steps.stale.outputs.code }}
         run: |
+          CODE=${CODE:-2}   # no output: the stale step died before writing it, so it could not run
+          if [ "$CODE" -gt 1 ]; then
+            # no list to post and never "No stale": the comment stays as it was, the next step fails the job
+            echo "Stale check could not run (exit $CODE); see the Find stale diagrams log." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           out="$RUNNER_TEMP/stale.md"
           summary() {
             if [ -s "$out" ]; then cat "$out" >> "$GITHUB_STEP_SUMMARY"
@@ -117,12 +127,13 @@ jobs:
             echo "::warning::could not post the PR comment (exit $rc); the stale list is in the job summary"
             summary
           fi
-      - name: Apply ARCH_STALE_MODE (warn passes, block fails on stale)
+      - name: Apply ARCH_STALE_MODE (warn passes, block fails on stale; a check that could not run always fails)
         env:
           CODE: ${{ steps.stale.outputs.code }}
         run: |
+          CODE=${CODE:-2}   # no output: the stale step died before writing it, so it could not run
           case "$ARCH_STALE_MODE" in
-            warn) exit 0 ;;
+            warn) [ "$CODE" -le 1 ] || exit "$CODE"; exit 0 ;;
             block) exit "$CODE" ;;
             *) echo "ARCH_STALE_MODE must be warn or block"; exit 2 ;;
           esac
@@ -130,6 +141,7 @@ jobs:
   render:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -141,7 +153,8 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          export ARCH_BASE=$(git merge-base "origin/$BASE_REF" HEAD)
+          ARCH_BASE=$(git merge-base "origin/$BASE_REF" HEAD)
+          export ARCH_BASE
           bash .github/architecture-render.sh collect
           if [ -d .architecture-render/src ]; then
             bash .github/architecture-render.sh render
@@ -165,6 +178,7 @@ jobs:
   report:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -178,6 +192,7 @@ jobs:
           python3 "$CHECKER" report > "$RUNNER_TEMP/report.md"
           code=$?
           set -e
-          if [ -s "$RUNNER_TEMP/report.md" ]; then cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" -gt 1 ]; then echo "Stale report could not run (exit $code); see the log." >> "$GITHUB_STEP_SUMMARY"
+          elif [ -s "$RUNNER_TEMP/report.md" ]; then cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
           else echo "No stale architecture diagrams." >> "$GITHUB_STEP_SUMMARY"; fi
           exit "$code"

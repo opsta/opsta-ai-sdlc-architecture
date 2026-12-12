@@ -34,7 +34,7 @@ Run from the project root, in a shell (bash, zsh, or Git Bash on Windows):
 
 ```bash
 # 1. Fetch only the skill folder of the chosen release into a temporary directory.
-ref=v2.1.1   # release tag to install; empty = latest commit of the default branch
+ref=v2.1.2   # release tag to install; empty = latest commit of the default branch
 tmp=$(mktemp -d)
 git clone --depth 1 --filter=blob:none --sparse ${ref:+--branch "$ref"} \
   https://github.com/opsta/opsta-ai-sdlc-architecture.git "$tmp/src"

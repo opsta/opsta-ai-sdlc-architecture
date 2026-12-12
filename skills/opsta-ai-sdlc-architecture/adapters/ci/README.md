@@ -41,7 +41,8 @@ skill), and reviewed in the PR or MR; CI only checks, comments and renders.
   a human sets its `confirmed`. A file or key that never changes the picture belongs in the entry's `ignore` or
   `ignore_keys`, not in a repeated `confirmed`.
 
-A stale check that cannot run (exit 2, for example a shallow clone) passes in `warn` and fails in `block`.
+A stale check that cannot run (exit 2, for example a shallow clone or a bad base ref) fails the job in both modes,
+and the PR comment or MR note is left as it was: it never says "No stale" then.
 
 ## GitHub Actions
 
